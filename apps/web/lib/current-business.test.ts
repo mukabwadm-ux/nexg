@@ -4,6 +4,7 @@ import {
   businessLabel,
   listBusinesses,
   mayChooseBusiness,
+  readStaffMerchantHome,
   resolveCurrentBusiness,
 } from './current-business';
 
@@ -132,5 +133,29 @@ describe('the current business', () => {
     expect(businessLabel('applied', false)).toBe('Draft');
     expect(businessLabel('paused', true)).toBe('Paused');
     expect(businessLabel('delisted', true)).toBe('Closed');
+  });
+});
+
+describe('explicit merchant access for a staff login', () => {
+  it('only picks existing owner or manager memberships and ignores deleted businesses', async () => {
+    const allowed = { ...second, updated_at: '2026-11-20T00:00:00Z', deleted_at: null };
+    const result = await readStaffMerchantHome(
+      client({
+        list: [
+          { role: 'cashier', merchant: { ...allowed, id: A, updated_at: '2026-11-22' } },
+          { role: 'owner', merchant: { ...allowed, id: A, deleted_at: '2026-11-23' } },
+          { role: 'manager', merchant: allowed },
+        ],
+      }),
+      'u',
+    );
+    expect(result).toMatchObject({
+      failed: false,
+      home: { kind: 'merchant', id: B, home: '/merchant', pct: 64 },
+    });
+    expect(await readStaffMerchantHome(client({ list: [] }), 'u')).toEqual({
+      home: null,
+      failed: false,
+    });
   });
 });

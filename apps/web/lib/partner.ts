@@ -8,7 +8,7 @@ import {
   type MerchantWorkspaceAccess,
 } from './merchant-access';
 import { perRequest } from './per-request';
-import { resolveCurrentBusiness } from './current-business';
+import { readStaffMerchantHome, resolveCurrentBusiness } from './current-business';
 import { PORTALS } from '@/lib/auth-portals';
 
 export interface PartnerHome {
@@ -104,7 +104,14 @@ export async function requireMerchant(
 ): Promise<AuthorizedMerchant> {
   const workspaceSetup = options.access === 'workspace-setup';
   const setup = options.access === 'setup' || workspaceSetup;
-  const { user, home: me } = await signedIn();
+  const { user, home } = await signedIn();
+  let me = home;
+  if (home.kind === 'staff' && user && user.is_anonymous === false) {
+    const client = createClient();
+    const result = await readStaffMerchantHome(client, user.id);
+    if (result.failed) throw new MerchantAccessError('Your workspace could not be checked.', 503);
+    if (result.home) me = await resolveCurrentBusiness(client, user.id, result.home);
+  }
   if (me.kind === 'anonymous') redirect(PORTALS.merchant.signIn);
   if (me.kind !== 'merchant' || !me.id) redirect(me.home);
   // A supplied target must match the database-selected workspace. Object-level

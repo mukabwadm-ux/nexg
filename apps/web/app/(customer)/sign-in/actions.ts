@@ -14,7 +14,8 @@ import {
   type PartnerHome,
   type Portal,
 } from '@/lib/auth-portals';
-import { acceptMerchantInvites } from '@/lib/merchant-invites';
+import { readStaffMerchantHome } from '@/lib/current-business';
+import { acceptMerchantInvites, checkMerchantInvites } from '@/lib/merchant-invites';
 import { clearedWelcomeMetadata, welcomeMetadata } from '@/lib/merchant-welcome';
 import { createClient } from '@/lib/supabase/server';
 
@@ -63,21 +64,44 @@ async function partnerHome(supabase: ReturnType<typeof createClient>): Promise<P
 async function merchantLanding(
   supabase: ReturnType<typeof createClient>,
   next?: string,
+  verifiedUserId?: string,
 ): Promise<AuthResult> {
-  await acceptMerchantInvites(supabase);
+  const invites = await checkMerchantInvites(supabase);
   const { data, error } = await supabase.rpc('fn_partner_home');
   if (error || !data)
     return {
       ok: false,
       message: 'You signed in, but we could not load your saved workspace. Try again shortly.',
     };
-  const home = data as PartnerHome;
-  if (home?.kind !== 'merchant' || !home.home)
+  let home = data as PartnerHome;
+  if (home?.kind === 'staff') {
+    const actor = verifiedUserId ? null : await supabase.auth.getUser();
+    const userId =
+      verifiedUserId ||
+      (!actor?.error && actor?.data.user?.is_anonymous === false ? actor.data.user.id : null);
+    if (!userId)
+      return { ok: false, message: 'We could not confirm your sign-in. Try again shortly.' };
+    const result = await readStaffMerchantHome(supabase, userId);
+    if (result.failed)
+      return {
+        ok: false,
+        message: 'You signed in, but we could not load your saved workspace. Try again shortly.',
+      };
+    if (result.home) home = result.home;
+  }
+  if (home?.kind !== 'merchant' || !home.home) {
+    if (!invites.ok)
+      return {
+        ok: false,
+        message:
+          'You signed in, but we could not check your merchant invitations. Try again shortly.',
+      };
     return {
       ok: false,
       message:
         'You signed in, but this account has no merchant workspace. Use the email you verified on your application or the email that received your team invitation.',
     };
+  }
   return { ok: true, message: 'Signed in.', redirectTo: landingFor('merchant', home, next) };
 }
 
@@ -87,7 +111,7 @@ export async function finishMerchantEmailSignIn(): Promise<AuthResult> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user || data.user.is_anonymous || !data.user.email_confirmed_at)
     return { ok: false, message: 'We could not confirm your sign-in. Try again shortly.' };
-  return merchantLanding(supabase);
+  return merchantLanding(supabase, undefined, data.user.id);
 }
 
 function portalOf(value: FormDataEntryValue | null): Portal {

@@ -183,3 +183,50 @@ export async function mayChooseBusiness(
   const role = (data as { role?: string } | null)?.role;
   return !error && !!role && WORKSPACE_ROLES.includes(role);
 }
+
+/** Explicit merchant entry for a signed-in staff member who also has a merchant role. */
+export async function readStaffMerchantHome(
+  client: Client,
+  userId: string,
+): Promise<{ home: (HomeAnswer & { kind: 'merchant'; id: string }) | null; failed: boolean }> {
+  const { data, error } = await client
+    .from('merchant_user')
+    .select(
+      'role, merchant:merchant_id(id,trading_name,legal_name,status,submitted_at,updated_at,deleted_at)',
+    )
+    .eq('user_id', userId);
+  if (error || !data) return { home: null, failed: true };
+  type MerchantRow = {
+    id: string;
+    trading_name: string | null;
+    legal_name: string | null;
+    status: string;
+    submitted_at: string | null;
+    updated_at: string;
+    deleted_at: string | null;
+  };
+  const rows = data as unknown as Array<{ role: string; merchant: MerchantRow | null }>;
+  const business = rows
+    .filter((row) => WORKSPACE_ROLES.includes(row.role))
+    .map((row) => row.merchant)
+    .filter((row): row is MerchantRow => !!row && !row.deleted_at)
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id))[0];
+  if (!business) return { home: null, failed: false };
+  const readiness = await client.rpc('fn_merchant_readiness', { p_merchant_id: business.id });
+  const pctValue = Number((readiness.data as { pct?: unknown } | null)?.pct ?? 0);
+  const pct = Number.isFinite(pctValue) ? Math.round(pctValue) : 0;
+  const submitted = business.submitted_at !== null;
+  return {
+    home: {
+      kind: 'merchant',
+      id: business.id,
+      name: business.trading_name ?? business.legal_name,
+      status: business.status,
+      pct,
+      submitted,
+      ready: submitted || pct >= 80,
+      home: '/merchant',
+    },
+    failed: false,
+  };
+}
