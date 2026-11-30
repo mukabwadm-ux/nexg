@@ -7,8 +7,10 @@ const mock = vi.hoisted(() => ({
   getUser: vi.fn(),
   signInWithPassword: vi.fn(),
   redirect: vi.fn(),
+  staffMerchant: vi.fn(),
 }));
 
+vi.mock('@/lib/current-business', () => ({ readStaffMerchantHome: mock.staffMerchant }));
 vi.mock('next/navigation', () => ({ redirect: mock.redirect }));
 vi.mock('@/lib/supabase/server', () => ({
   createClient: () => ({ auth: mock, rpc: mock.rpc }),
@@ -30,11 +32,12 @@ describe('returning merchant sign-in', () => {
       data: { user: { id: 'owner', is_anonymous: false, email_confirmed_at: 'verified' } },
       error: null,
     });
+    mock.staffMerchant.mockResolvedValue({ home: null, failed: false });
     mock.signInWithPassword.mockResolvedValue({ error: null });
     mock.rpc.mockImplementation(async (fn: string) =>
       fn === 'fn_partner_home'
         ? { data: { kind: 'merchant', home: '/merchant' }, error: null }
-        : { data: { joined: [] }, error: null },
+        : { data: { ok: true, joined: [] }, error: null },
     );
   });
 
@@ -61,11 +64,50 @@ describe('returning merchant sign-in', () => {
   });
 
   it('does not attach a workspace to a different account', async () => {
-    mock.rpc.mockResolvedValue({ data: { kind: 'guest', home: '/' }, error: null });
+    mock.rpc.mockResolvedValueOnce({ data: { ok: true, joined: [] }, error: null });
+    mock.rpc.mockResolvedValueOnce({ data: { kind: 'guest', home: '/' }, error: null });
     expect(await signIn(form())).toMatchObject({
       ok: false,
       message: expect.stringContaining('no merchant workspace'),
     });
+  });
+
+  it('does not confuse a failed invite check with a missing workspace', async () => {
+    mock.rpc.mockImplementation(async (fn: string) =>
+      fn === 'fn_partner_home'
+        ? { data: { kind: 'guest', home: '/' }, error: null }
+        : { data: null, error: { code: '57014' } },
+    );
+    for (const result of [await signIn(form()), await finishMerchantEmailSignIn()]) {
+      expect(result).toMatchObject({
+        ok: false,
+        message: expect.stringContaining('could not check your merchant invitations'),
+      });
+      expect(result).not.toHaveProperty('redirectTo');
+    }
+  });
+
+  it('opens an existing workspace even if the invitation check fails', async () => {
+    mock.rpc.mockResolvedValueOnce({ data: null, error: { code: '57014' } });
+    expect(await finishMerchantEmailSignIn()).toMatchObject({ ok: true, redirectTo: '/merchant' });
+  });
+
+  it('opens merchant access for a staff account only when it has merchant membership', async () => {
+    mock.rpc.mockImplementation(async (fn: string) =>
+      fn === 'fn_partner_home'
+        ? { data: { kind: 'staff', home: '/' }, error: null }
+        : { data: { ok: true, joined: [] }, error: null },
+    );
+    expect(await finishMerchantEmailSignIn()).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('no merchant workspace'),
+    });
+    mock.staffMerchant.mockResolvedValue({
+      home: { kind: 'merchant', id: 'fixture', home: '/merchant' },
+      failed: false,
+    });
+    expect(await signIn(form())).toMatchObject({ ok: true, redirectTo: '/merchant/menu' });
+    expect(await finishMerchantEmailSignIn()).toMatchObject({ ok: true, redirectTo: '/merchant' });
   });
 
   it('does not accept invitations for an anonymous or unconfirmed code session', async () => {

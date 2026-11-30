@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import type { PartnerHome } from '@/lib/auth-portals';
-import { acceptMerchantInvites } from '@/lib/merchant-invites';
+import { readStaffMerchantHome } from '@/lib/current-business';
+import { checkMerchantInvites } from '@/lib/merchant-invites';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
@@ -29,10 +30,30 @@ export default async function JoinBusinessPage() {
   } = await supabase.auth.getUser();
   if (!user || user.is_anonymous) redirect('/sign-in?next=%2Fmerchants%2Fjoin&reason=join');
 
-  await acceptMerchantInvites(supabase);
-  const { data } = await supabase.rpc('fn_partner_home');
+  const invites = await checkMerchantInvites(supabase);
+  const { data, error } = await supabase.rpc('fn_partner_home');
   const home = (data as PartnerHome | null) ?? null;
   if (home?.kind === 'merchant' && home.home) redirect(home.home);
+
+  const staffMerchant =
+    home?.kind === 'staff' && user.is_anonymous === false
+      ? await readStaffMerchantHome(supabase, user.id)
+      : null;
+  if (staffMerchant?.home) redirect(staffMerchant.home.home);
+  if (!invites.ok || error || !home || staffMerchant?.failed)
+    return (
+      <main className="mx-auto max-w-xl px-4 py-12 sm:py-16">
+        <h1 className="font-display text-2xl font-bold">Could not check your merchant access</h1>
+        <p className="text-muted mt-3 leading-relaxed">
+          You are signed in. Try opening this page again. You do not need to register again.
+        </p>
+        <form action="/merchants/join" method="get">
+          <button type="submit" className="text-gold-text mt-6 font-bold underline">
+            Try again
+          </button>
+        </form>
+      </main>
+    );
 
   return (
     <main className="mx-auto max-w-xl px-4 py-12 sm:py-16">
