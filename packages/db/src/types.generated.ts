@@ -17781,6 +17781,7 @@ export type Database = {
           payment_method: string | null;
           payment_reference: string | null;
           receipt_path: string | null;
+          recorded_txn_id: string | null;
           spent_on: string;
           status: string;
           submitted_at: string;
@@ -17808,6 +17809,7 @@ export type Database = {
           payment_method?: string | null;
           payment_reference?: string | null;
           receipt_path?: string | null;
+          recorded_txn_id?: string | null;
           spent_on: string;
           status?: string;
           submitted_at?: string;
@@ -17834,6 +17836,7 @@ export type Database = {
           payment_method?: string | null;
           payment_reference?: string | null;
           receipt_path?: string | null;
+          recorded_txn_id?: string | null;
           spent_on?: string;
           status?: string;
           submitted_at?: string;
@@ -72680,6 +72683,7 @@ export type Database = {
         };
       };
       rpc_featured_send_pitch: { Args: { p_merchant_id: string; p_note?: string }; Returns: Json };
+      rpc_fin_books_status: { Args: Record<PropertyKey, never>; Returns: Json };
       rpc_fin_client_save: { Args: { p_client?: Json; p_id?: string }; Returns: string };
       rpc_fin_clients: { Args: Record<PropertyKey, never>; Returns: Json };
       rpc_fin_document_issue: {

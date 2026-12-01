@@ -29,6 +29,7 @@ import { ShareDonut, TrendArea } from '@/components/charts';
 import { ConsoleShell } from '@/components/console-shell';
 import { Exports, type ExportLogRow } from '@/components/finance/exports';
 import { Fees, type FeeLineRow, type TakeRow } from '@/components/finance/fees';
+import { BooksFeedBadge } from '@/components/finance/books-feed';
 import { ExpenseReportPicker } from '@/components/finance/expense-report-picker';
 import { MonthlyReportLinks } from '@/components/finance/monthly-report-links';
 import {
@@ -50,6 +51,7 @@ import { Freshness } from '@/components/finance/shared';
 import { Tax, type TaxDocRow, type TaxRow, type VatMonthRow } from '@/components/finance/tax';
 import { RangeControl } from '@/components/portal/client-kit';
 import { PageHeader, PanelHead, Sheet, Stat, StatGrid, ViewTabs } from '@/components/portal/kit';
+import { booksFeedStatus } from '@/lib/books-feed';
 import { humanize, series, statusTotals, totalsBy } from '@/lib/finance';
 import { invoiceList, movementSummary } from '@/lib/finance-server';
 import { previousPeriod, vsLabel } from '@/lib/office-finance';
@@ -146,6 +148,8 @@ export default async function FinanceReportsPage({
     tab === 'financial'
       ? await supabase.from('fin_freshness_v').select('*').maybeSingle()
       : { data: null };
+  /* Accounting is fed from Finance's ledger; say whether it has caught up. */
+  const books = staff.accountingAccess ? await booksFeedStatus() : null;
   const freshness = fresh as {
     newest: string | null;
     stale_count: number;
@@ -661,6 +665,7 @@ export default async function FinanceReportsPage({
               />
             )}
             <RangeControl from={period.from} to={period.to} />
+            {staff.accountingAccess && <BooksFeedBadge status={books} />}
             {staff.accountingAccess && (
               <Button asChild variant="outline" size="md">
                 <Link href="/accounting">
