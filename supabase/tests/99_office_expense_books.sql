@@ -46,7 +46,7 @@ select 'kit_txn_1', recorded_txn_id::text from public.fin_office_expense
 select is(
   (select string_agg(e.account_code || ' ' || e.debit || '/' || e.credit, ', ' order by e.debit desc)
      from ledger.entry e where e.transaction_id = (select v::uuid from t where k = 'kit_txn_1')),
-  'expense.office.it_systems 120000/0, payable.office 0/120000',
+  'expense.office.it_systems 120000/0, accrued.office 0/120000',
   'Recording an expense posts it against Office expenses payable');
 
 select is(
@@ -85,7 +85,7 @@ select ok(
   'An amount change reverses the recorded journal');
 
 select is(
-  (select e.debit from public.fin_office_expense x
+  (select e.debit::bigint from public.fin_office_expense x
      join ledger.entry e on e.transaction_id = x.recorded_txn_id and e.account_code = 'expense.office.it_systems'
     where x.id = (select v::uuid from t where k = 'kit')),
   150000::bigint,
@@ -102,14 +102,14 @@ select is(
   (select string_agg(e.account_code || ' ' || e.debit || '/' || e.credit, ', ' order by e.debit desc)
      from public.fin_office_expense x join ledger.entry e on e.transaction_id = x.paid_txn_id
     where x.id = (select v::uuid from t where k = 'kit')),
-  'payable.office 150000/0, clearing.office_mpesa 0/150000',
+  'accrued.office 150000/0, clearing.office_mpesa 0/150000',
   'Paying clears the payable from the account it was paid from');
 
 select is(
-  (select sum(e.credit - e.debit) from ledger.entry e join ledger.transaction x on x.id = e.transaction_id
-    where e.account_code = 'payable.office'
+  (select sum(e.credit - e.debit)::bigint from ledger.entry e join ledger.transaction x on x.id = e.transaction_id
+    where e.account_code = 'accrued.office'
       and x.related->>'office_expense_id' = (select v from t where k = 'kit')),
-  0::numeric,
+  0::bigint,
   'so nothing is left owed for it');
 
 -- ───────────────────────────────────────────────────────────── 4. cancelled

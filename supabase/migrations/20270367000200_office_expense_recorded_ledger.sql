@@ -9,13 +9,13 @@
 -- still doesnt feed the accounting").
 --
 -- Accrual, matching what Finance already reports:
---   1. Recorded: Dr expense.office.<category> / Cr payable.office, dated the
+--   1. Recorded: Dr expense.office.<category> / Cr accrued.office, dated the
 --      day it was spent (office_expense_recorded).
 --   2. Edited while recorded (amount, category or day spent): the recorded
 --      journal is reversed and a new one posted; a description, payee or
 --      note change posts nothing.
 --   3. Cancelled or rejected while recorded: the recorded journal is reversed.
---   4. Paid: Dr payable.office / Cr the funding account (office_expense_paid,
+--   4. Paid: Dr accrued.office / Cr the funding account (office_expense_paid,
 --      same idempotency key and funding accounts as before). An expense paid
 --      with no recorded journal (none on 1 Dec 2026) keeps the cash-basis
 --      posting: Dr expense / Cr funding.
@@ -29,14 +29,14 @@
 --   journals already posted stay, and are undone with ledger.reverse().
 
 insert into ledger.account (code, base, name, kind, party_type, normal_side)
-values ('payable.office', 'payable.office', 'Office expenses payable', 'liability', 'nexg', 'C')
+values ('accrued.office', 'accrued.office', 'Office expenses payable', 'liability', 'nexg', 'C')
 on conflict (code) do nothing;
 
 alter table public.fin_office_expense
   add column recorded_txn_id uuid unique references ledger.transaction (id) on delete restrict;
 
 comment on column public.fin_office_expense.recorded_txn_id is
-  'Journal recognising the expense (Dr expense.office.<category> / Cr payable.office), set by the ledger trigger when it is recorded. Reversed and replaced when the amount, category or day spent changes; reversed and cleared on cancel or reject.';
+  'Journal recognising the expense (Dr expense.office.<category> / Cr accrued.office), set by the ledger trigger when it is recorded. Reversed and replaced when the amount, category or day spent changes; reversed and cleared on cancel or reject.';
 comment on table public.fin_office_expense is
   'Office spending recorded by staff. Recording posts the expense against Office expenses payable; paying clears it from the funding account. Every posting is a balanced KES journal.';
 
@@ -111,7 +111,7 @@ begin
       p_entries => jsonb_build_array(
         jsonb_build_object('account', 'expense.office.' || new.category, 'debit', new.amount_cents,
                            'memo', new.number || ' · ' || new.payee),
-        jsonb_build_object('account', 'payable.office', 'credit', new.amount_cents,
+        jsonb_build_object('account', 'accrued.office', 'credit', new.amount_cents,
                            'memo', new.number || ' · ' || new.payee)),
       p_effective_at => (new.spent_on + time '12:00') at time zone 'Africa/Nairobi',
       p_actor_kind => case when v_actor is null then 'system' else 'staff' end::public.actor_type,
@@ -138,7 +138,7 @@ begin
       p_idempotency_key => 'office_expense_paid:' || new.id::text,
       p_entries => jsonb_build_array(
         jsonb_build_object('account',
-                           case when new.recorded_txn_id is not null then 'payable.office'
+                           case when new.recorded_txn_id is not null then 'accrued.office'
                                 else 'expense.office.' || new.category end,
                            'debit', new.amount_cents),
         jsonb_build_object('account', v_funding_account, 'credit', new.amount_cents)),
