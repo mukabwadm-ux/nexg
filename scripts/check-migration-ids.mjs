@@ -41,12 +41,39 @@ if (base) {
   const baseIds = new Set(baseFiles.map((f) => f.slice(0, 14)));
   const latest = baseFiles.at(-1)?.slice(0, 14) ?? '';
 
+  // Ids that two files on the base already share. That happens when two
+  // branches pick the same next id and both merge: each passed this check
+  // against a base that did not yet hold the other. One of the two then has
+  // to move, which is the single case where a merged migration may be renamed.
+  const clashing = new Set(
+    baseFiles.map((f) => f.slice(0, 14)).filter((id, i, ids) => ids.indexOf(id) !== i),
+  );
+  const blob = (ref) => {
+    try {
+      return git('rev-parse', '--verify', '--quiet', ref);
+    } catch {
+      return '';
+    }
+  };
+
   const changed = git('diff', '--name-status', '--no-renames', `${base}...HEAD`, '--', DIR)
     .split('\n')
     .filter(Boolean)
     .map((line) => line.split('\t'));
+  // A clashing file moved to a new id with its contents untouched: the same
+  // name after the id is added in this branch, byte for byte the same file.
+  const movedOffClash = (f) =>
+    clashing.has(f.slice(0, 14)) &&
+    changed.some(
+      ([status, path]) =>
+        status === 'A' &&
+        path.slice(DIR.length + 1).slice(14) === f.slice(14) &&
+        blob(`HEAD:${path}`) !== '' &&
+        blob(`HEAD:${path}`) === blob(`${base}:${DIR}/${f}`),
+    );
   for (const [status, path] of changed) {
     const f = path.slice(DIR.length + 1);
+    if (status === 'D' && movedOffClash(f)) continue;
     if (status !== 'A') {
       errors.push(
         `${f}: already on ${base} and ${status === 'D' ? 'deleted' : 'changed'} here. ` +

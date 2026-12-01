@@ -1,5 +1,5 @@
 -- The merchant session gate and the operational gate are worked out once per
--- query (20270367000100), and decide exactly what they decided before.
+-- query (20270367000200), and decide exactly what they decided before.
 --
 -- The two original functions are still defined. Each caller below is checked
 -- against every merchant in the database: the rewritten policy expression must

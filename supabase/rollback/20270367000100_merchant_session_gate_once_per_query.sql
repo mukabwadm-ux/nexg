@@ -1,4 +1,7 @@
--- Rollback for 20270367000100_merchant_session_gate_once_per_query.sql.
+-- Rollback for 20270367000200_merchant_session_gate_once_per_query.sql.
+-- (The migration merged as 20270367000100 and was moved, unchanged, to
+-- 20270367000200 the same morning because another migration held that id;
+-- this file keeps the name the migration's own header gives it.)
 --
 -- Puts the two gates back to the per-row functions, which the migration left
 -- defined, then drops the four helper functions. Run by hand; it is not part
