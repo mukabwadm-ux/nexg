@@ -2,14 +2,15 @@
 --   "IT TAKES LONG FOR THEM TO GET JOBS IT SHOULD BE IMMEDIATE"
 --   "MPESA PAYOUTS HAVE TO HAVE A PRE SET NUMBER AND ONE SHOULD BE ABLE TO WITHDRAW"
 --
--- 1. An approved rider's M-Pesa number starts as their own verified Kenyan
---    phone. 20260101004600 deliberately leaves it empty when the phone is
---    verified during sign-up, so the payout step is not ticked before the
---    applicant has seen it; that stays. Now it is filled when the rider
---    becomes active (and for active riders who still have none), so an
---    approved rider can withdraw straight away and can still change it.
---    Review riders count as verified: their numbers are made up and they
---    cannot change them (20270364000200), so this is the only way they get one.
+-- 1. An approved rider's M-Pesa number starts as their own Kenyan phone,
+--    already verified (owner, 1 Dec 2026: "M-Pesa number for cash withdrawal
+--    should already be verified"): approval is the check, so no code is sent
+--    and the phone need not have been confirmed by text at sign-up.
+--    20260101004600 deliberately leaves it empty while the rider applies, so
+--    the payout step is not ticked before the applicant has seen it; that
+--    stays. Now it is filled when the rider becomes active (and for active
+--    riders who still have none), so an approved rider can withdraw straight
+--    away and can still change it. Review riders get theirs the same way.
 --    payout_msisdn_changed_at stays empty, so no 24-hour wait applies.
 --
 -- 2. The review rider's demo deliveries come at once: going online offers one
@@ -20,7 +21,7 @@
 -- Rollback: drop the triggers rider_payout_number_on_activation and
 -- review_rider_online_demo with their functions; re-run cron_review_rider_demo
 -- from 20270364000200 and schedule review-rider-demo at '15 seconds'. Payout
--- numbers filled here stay (they are the riders' own verified phones).
+-- numbers filled here stay (they are the riders' own phones).
 
 -- ═══════════════════════════════════════════════ 1. the M-Pesa number
 
@@ -31,8 +32,7 @@ set search_path = ''
 as $$
 begin
   if new.status = 'active' and new.payout_msisdn is null and new.offboarded_at is null
-     and new.phone ~ '^\+254[17][0-9]{8}$'
-     and (new.phone_verified_at is not null or new.is_review) then
+     and new.phone ~ '^\+254[17][0-9]{8}$' then
     new.payout_msisdn := new.phone;
   end if;
   return new;
@@ -40,7 +40,7 @@ end;
 $$;
 
 comment on function public.tg_rider_payout_number_on_activation() is
-  'An approved rider''s M-Pesa number starts as their own verified Kenyan phone (20270367000100).';
+  'An approved rider''s M-Pesa number starts as their own Kenyan phone, verified by approval (20270372000100).';
 revoke execute on function public.tg_rider_payout_number_on_activation() from public, anon, authenticated;
 
 drop trigger if exists rider_payout_number_on_activation on public.rider;
@@ -52,8 +52,7 @@ create trigger rider_payout_number_on_activation
 update public.rider
    set payout_msisdn = phone
  where status = 'active' and payout_msisdn is null and offboarded_at is null
-   and phone ~ '^\+254[17][0-9]{8}$'
-   and (phone_verified_at is not null or is_review);
+   and phone ~ '^\+254[17][0-9]{8}$';
 
 -- ═══════════════════════════════════════════════ 2. demo deliveries at once
 
@@ -285,7 +284,7 @@ end;
 $$;
 
 comment on function public.cron_review_rider_demo() is
-  'Every 5 s, and when a review rider goes online: offers the online review rider a demo delivery near them, one situation in turn, plays the shop and live operations for it, and ends demos left for 45 minutes (20270364000100, 20270364000200, 20270367000100).';
+  'Every 5 s, and when a review rider goes online: offers the online review rider a demo delivery near them, one situation in turn, plays the shop and live operations for it, and ends demos left for 45 minutes (20270364000100, 20270364000200, 20270372000100).';
 revoke execute on function public.cron_review_rider_demo() from public, anon, authenticated;
 grant execute on function public.cron_review_rider_demo() to service_role;
 
@@ -319,7 +318,7 @@ end;
 $$;
 
 comment on function public.tg_review_rider_online_demo() is
-  'A review rider going online is offered a demo delivery at once (20270367000100).';
+  'A review rider going online is offered a demo delivery at once (20270372000100).';
 revoke execute on function public.tg_review_rider_online_demo() from public, anon, authenticated;
 
 drop trigger if exists review_rider_online_demo on public.rider;

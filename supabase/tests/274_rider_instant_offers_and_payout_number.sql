@@ -1,9 +1,9 @@
 -- An approved rider's M-Pesa number starts as their own phone, and a review
--- rider going online is offered a demo at once (20270367000100).
+-- rider going online is offered a demo at once (20270372000100).
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 create temp table t (k text primary key, v text);
 insert into t values ('nbo', (select id::text from public.city where slug = 'nairobi'));
@@ -15,7 +15,7 @@ select '00000000-0000-0000-0000-000000000000', ('c2720000-0000-4000-8000-0000000
 
 -- ═══════════════════════════════════════════════ the M-Pesa number
 
--- Verified, applying: no number yet, as 20260101004600 wants.
+-- Applying: no number yet, as 20260101004600 wants.
 insert into public.rider (id, user_id, first_name, last_name, phone, phone_verified_at, city_id,
                           vehicle, plate_no, status)
 values ('c2720000-0000-4000-8000-000000000011', 'c2720000-0000-4000-8000-000000000001',
@@ -27,7 +27,7 @@ select is((select payout_msisdn from public.rider where id = 'c2720000-0000-4000
 update public.rider set status = 'active', activated_at = now()
  where id = 'c2720000-0000-4000-8000-000000000011';
 select is((select payout_msisdn from public.rider where id = 'c2720000-0000-4000-8000-000000000011'),
-  '+254712272011', 'approved, their verified phone is their M-Pesa number');
+  '+254712272011', 'approved, their own phone is their M-Pesa number');
 select is((select payout_msisdn_changed_at from public.rider where id = 'c2720000-0000-4000-8000-000000000011'),
   null, 'with no 24-hour wait, as a changed number would have');
 
@@ -40,7 +40,7 @@ values ('c2720000-0000-4000-8000-000000000012', 'c2720000-0000-4000-8000-0000000
 select is((select payout_msisdn from public.rider where id = 'c2720000-0000-4000-8000-000000000012'),
   '+254799272012', 'a number the rider chose is kept');
 
--- Unverified, or not a Kenyan mobile: nothing is guessed.
+-- Approval is the check: a phone never confirmed by text is used too; a non-Kenyan number is not.
 insert into public.rider (id, user_id, first_name, last_name, phone, city_id, vehicle, plate_no,
                           status, activated_at)
 values ('c2720000-0000-4000-8000-000000000013', 'c2720000-0000-4000-8000-000000000003',
@@ -51,10 +51,10 @@ insert into public.rider (id, user_id, first_name, last_name, phone, phone_verif
 values ('c2720000-0000-4000-8000-000000000014', 'c2720000-0000-4000-8000-000000000004',
         '[Fourth]', '[Rider]', '+447700272014', now(), (select v::uuid from t where k = 'nbo'),
         'motorbike', '[P272D]', 'active', now());
-select is((select count(*)::int from public.rider
-            where id in ('c2720000-0000-4000-8000-000000000013', 'c2720000-0000-4000-8000-000000000014')
-              and payout_msisdn is not null),
-  0, 'an unverified phone or a non-Kenyan number is not used');
+select is((select payout_msisdn from public.rider where id = 'c2720000-0000-4000-8000-000000000013'),
+  '+254712272013', 'a phone never confirmed by text still becomes the M-Pesa number on approval');
+select is((select payout_msisdn from public.rider where id = 'c2720000-0000-4000-8000-000000000014'),
+  null, 'a non-Kenyan number is not used for M-Pesa');
 
 -- ═══════════════════════════════════════════════ the review rider, at once
 
