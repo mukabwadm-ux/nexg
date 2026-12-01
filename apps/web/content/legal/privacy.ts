@@ -163,7 +163,6 @@ export const privacy: LegalDocument = {
     'Order records are kept for up to 7 years after you close your account, for tax.',
     'Marketing only if you opt in.',
     'You can ask to see, correct, move or delete your data.',
-    'Riders: your documents, location while online and payout details are covered in “Riders’ Data”.',
   ],
   request: {
     afterSection: 'your-rights',
