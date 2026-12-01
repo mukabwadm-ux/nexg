@@ -1,84 +1,81 @@
 import type { Metadata } from 'next';
 
-import { CategoryExplorer } from '@/components/categories/category-explorer';
-import { CATEGORY_STRING_KEYS } from '@/components/categories/strings';
+import { CategoryGrid, type GridCategory } from '@/components/categories/category-grid';
+import { getHomeCategories } from '@/components/home/home-page';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { CATEGORY_IMAGE_MAP } from '@/lib/categories';
 import { getTranslations } from '@/lib/i18n';
 import { catalogueTerm } from '@/lib/i18n/catalogue';
-import { createPublicClient } from '@/lib/supabase/public';
 
 export const metadata: Metadata = {
   title: 'All Categories · NexG',
   description: 'Browse all categories and services across Nairobi on NexG.',
 };
-// The data is the same for every visitor, so its database reads are kept for
-// a minute: a busy day costs the database one read a minute, not one per
-// visit. (The page itself still renders per visit, for the visitor's language.)
-// See docs/scaling-plan.md and lib/supabase/public.ts.
-export const revalidate = 60;
 
 /**
- * All categories: a dark header with search and filters, then every active
- * category as a photograph card (components/categories/category-explorer).
+ * Discovery's 3D category icons (discovery/assets/icons-web, the master list's
+ * icon for each category), copied to public/images/category-icons. Adult
+ * Section uses the owner's 18+ sign instead (1 Dec 2026).
+ */
+const ICON_CATEGORIES = new Set([
+  'restaurants_food',
+  'alcohol_beverages',
+  'pharmacy',
+  'laundry_cleaning',
+  'airport_transfers',
+  'travel_tours',
+  'experiences',
+  'games_sports',
+  'beauty',
+  'wellness',
+  'concierge_services',
+  'movers_relocation',
+  'premium_services',
+  'vehicle_rentals',
+  'fashion_apparel',
+  'groceries_essentials',
+  'marketplace',
+  'pets',
+  'tech_electronics',
+  'flowers_gifts',
+  'logistics_shipping',
+]);
+
+/**
+ * All categories (owner, 1 Dec 2026): one grid of every active category in
+ * Discovery's tile style, seven to a row on a wide screen.
+ *
+ * The read is the homepage's own (components/home/home-page), cached for five
+ * minutes with unstable_cache, so this page cannot freeze in the Next 14 Data
+ * Cache the way it did in November (lib/supabase/public.ts).
  */
 export default async function CategoriesPage() {
   const { locale, t } = await getTranslations();
-  /* Category words in the visitor's language; the English stays searchable. */
-  const tr = (english: string) => catalogueTerm(locale, english);
-  const supabase = createPublicClient();
-  const { data, error } = await supabase
-    .from('category_config')
-    .select('category, label, description, icon, card_kind, sort, color, image_path, subcategories')
-    .eq('is_active', true)
-    .order('sort')
-    .order('label');
-  if (error) {
-    throw new Error(`Could not load categories: ${error.message}`);
-  }
+  const categories = await getHomeCategories();
 
-  const categories = (data ?? []).map((category) => ({
-    id: category.category,
-    name: tr(category.label),
-    desc: category.description ? tr(category.description) : '',
-    icon: category.icon,
-    cardKind: category.card_kind,
-    sort: category.sort,
-    color: category.color,
-    imageUrl: category.image_path
-      ? supabase.storage.from('category-images').getPublicUrl(category.image_path).data.publicUrl
-      : null,
-    subcategories: Array.isArray(category.subcategories)
-      ? category.subcategories.flatMap((item) => {
-          if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
-          const subcategory = item as Record<string, unknown>;
-          if (typeof subcategory.id !== 'string' || typeof subcategory.name !== 'string') return [];
-          return [
-            {
-              id: subcategory.id,
-              name: tr(subcategory.name),
-              english: subcategory.name,
-              ...(typeof subcategory.group === 'string'
-                ? { group: tr(subcategory.group), englishGroup: subcategory.group }
-                : {}),
-              fields: Array.isArray(subcategory.fields)
-                ? subcategory.fields.filter((field): field is string => typeof field === 'string')
-                : [],
-              fulfillmentHint:
-                typeof subcategory.fulfillmentHint === 'string' ? subcategory.fulfillmentHint : '',
-            },
-          ];
-        })
-      : [],
-    english: [category.label, category.description ?? ''].join(' '),
-  }));
-  const strings = Object.fromEntries(CATEGORY_STRING_KEYS.map((key) => [key, t(key)]));
+  const items = categories.flatMap((category): GridCategory[] => {
+    const id = category.category;
+    const label = catalogueTerm(locale, category.label);
+    if (ICON_CATEGORIES.has(id)) {
+      return [{ category: id, label, image: `/images/category-icons/${id}.webp` }];
+    }
+    /* No icon (the 18+ sign, or a category added later): its photo, round. */
+    const photo = category.image_url || CATEGORY_IMAGE_MAP[id];
+    return photo ? [{ category: id, label, image: photo, round: true }] : [];
+  });
 
   return (
     <>
       <SiteHeader />
-      <main>
-        <CategoryExplorer categories={categories} strings={strings} />
+      <main className="mx-auto max-w-[90rem] px-4 pb-16 pt-10 sm:px-[30px] sm:pb-20 sm:pt-12 lg:pt-14">
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-[2.375rem]">
+          {t('home.popular.all')}
+        </h1>
+        <p className="text-muted mt-2 max-w-3xl text-sm font-semibold">
+          {t('cats.lede').replace('{count}', String(items.length))}
+        </p>
+        <CategoryGrid items={items} />
       </main>
       <SiteFooter />
     </>

@@ -224,7 +224,7 @@ const getBestSellers = unstable_cache(
 /* The category tiles. Cached like the rest of the page, so every homepage
    visit no longer reads category_config, and a renamed or hidden category
    shows within five minutes. A failed read is not cached. */
-const getHomeCategories = unstable_cache(
+export const getHomeCategories = unstable_cache(
   async () => {
     const supabase = createPublicClient();
     const { data, error } = await supabase
