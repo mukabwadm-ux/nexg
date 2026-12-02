@@ -40,7 +40,7 @@ end;
 $$;
 
 comment on function public.tg_rider_payout_number_on_activation() is
-  'An approved rider''s M-Pesa number starts as their own Kenyan phone, verified by approval (20270376000100).';
+  'An approved rider''s M-Pesa number starts as their own Kenyan phone, verified by approval (20270379000100).';
 revoke execute on function public.tg_rider_payout_number_on_activation() from public, anon, authenticated;
 
 drop trigger if exists rider_payout_number_on_activation on public.rider;
@@ -284,7 +284,7 @@ end;
 $$;
 
 comment on function public.cron_review_rider_demo() is
-  'Every 5 s, and when a review rider goes online: offers the online review rider a demo delivery near them, one situation in turn, plays the shop and live operations for it, and ends demos left for 45 minutes (20270364000100, 20270364000200, 20270376000100).';
+  'Every 5 s, and when a review rider goes online: offers the online review rider a demo delivery near them, one situation in turn, plays the shop and live operations for it, and ends demos left for 45 minutes (20270364000100, 20270364000200, 20270379000100).';
 revoke execute on function public.cron_review_rider_demo() from public, anon, authenticated;
 grant execute on function public.cron_review_rider_demo() to service_role;
 
@@ -318,7 +318,7 @@ end;
 $$;
 
 comment on function public.tg_review_rider_online_demo() is
-  'A review rider going online is offered a demo delivery at once (20270376000100).';
+  'A review rider going online is offered a demo delivery at once (20270379000100).';
 revoke execute on function public.tg_review_rider_online_demo() from public, anon, authenticated;
 
 drop trigger if exists review_rider_online_demo on public.rider;

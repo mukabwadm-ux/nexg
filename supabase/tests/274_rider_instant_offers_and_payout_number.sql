@@ -1,5 +1,5 @@
 -- An approved rider's M-Pesa number starts as their own phone, and a review
--- rider going online is offered a demo at once (20270376000100).
+-- rider going online is offered a demo at once (20270379000100).
 
 begin;
 create extension if not exists pgtap with schema extensions;
