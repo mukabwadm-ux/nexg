@@ -89,22 +89,25 @@ export function useRegistrationSession({ eager }: { eager: boolean }): {
 
   useEffect(() => {
     let live = true;
-    void createClient()
-      .auth.getSession()
-      .then(
-        ({ data }) => Boolean(data.session),
-        () => false,
-      )
-      .then((signedIn) => {
-        if (!live) return;
-        if (signedIn) {
-          setHandover(true);
-          router.refresh();
-          return;
-        }
-        setReady(true);
-        if (eager) prepare();
-      });
+    // A browser that cannot answer (no storage, a client that will not start)
+    // is treated as having no session: the form opens, and the first save says so.
+    const held = async () => {
+      try {
+        return Boolean((await createClient().auth.getSession()).data.session);
+      } catch {
+        return false;
+      }
+    };
+    void held().then((signedIn) => {
+      if (!live) return;
+      if (signedIn) {
+        setHandover(true);
+        router.refresh();
+        return;
+      }
+      setReady(true);
+      if (eager) prepare();
+    });
     return () => {
       live = false;
     };
