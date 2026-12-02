@@ -70,6 +70,8 @@ export function priceLabel(
   r: Pick<PublicResource, 'price_cents' | 'price_unit' | 'quote_required'>,
 ) {
   if (r.quote_required || r.price_cents == null) return 'Price on request';
+  /* A free booking, such as a restaurant table (20270385000100). */
+  if (r.price_cents === 0) return 'Free';
   return `${kes(r.price_cents)}${UNIT[r.price_unit]}`;
 }
 

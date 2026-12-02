@@ -4,7 +4,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(44);
 
 insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, is_anonymous, created_at, updated_at)
 values
@@ -71,6 +71,22 @@ update public.catalogue_item set price_kes = null where id = 'c2850000-0000-4000
 select is((select active from public.bookable_resource where catalogue_item_id = 'c2850000-0000-4000-8000-0000000000c2'),
   false, 'Its price taken away, it is a quote again.');
 
+-- A restaurant's table is booked even when free; its food stays in the cart.
+insert into public.catalogue_item (id, section_id, merchant_id, name, price_kes, available, kind) values
+  ('c2850000-0000-4000-8000-0000000000c7', 'c2850000-0000-4000-8000-0000000000d1',
+   'c2850000-0000-4000-8000-00000000000a', '[Table for four]', null, true, 'table');
+select is((select model || ' ' || price_cents || ' ' || active::text from public.bookable_resource
+            where catalogue_item_id = 'c2850000-0000-4000-8000-0000000000c7'),
+  'exclusive 0 true', 'A free table is bookable.');
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"c2850000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+select is((public.rpc_booking_create(
+    (select id from public.bookable_resource where catalogue_item_id = 'c2850000-0000-4000-8000-0000000000c7'),
+    (current_date + 4)::timestamptz + interval '18 hours', p_guest_name => 'Amina')).status::text,
+  'confirmed', 'A free table is confirmed at once, with nothing to pay.');
+reset role;
+
 -- A tour from the offerings editor, with a dated departure.
 insert into public.catalogue_item (id, section_id, merchant_id, name, price_kes, available) values
   ('c2850000-0000-4000-8000-0000000000c6', 'c2850000-0000-4000-8000-0000000000d1',
@@ -134,7 +150,8 @@ update public.payment set state = 'paid', paid_at = now(), updated_at = now(), p
 select is((select status::text || ' ' || paid_cents from public.booking where id = (select v::uuid from t where k = 'b1')),
   'confirmed 350000', 'Paid, the booking is confirmed.');
 select is((select count(*)::int from public.user_notification
-            where user_id = 'c2850000-0000-4000-8000-000000000002' and kind = 'booking_new'),
+            where user_id = 'c2850000-0000-4000-8000-000000000002' and kind = 'booking_new'
+              and object_id = (select v::uuid from t where k = 'b1')),
   1, 'The business hears of the paid booking.');
 
 set local role authenticated;

@@ -74,6 +74,8 @@ const fmt = (iso: string) =>
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    /* Bookings are at the business, in Nairobi time, wherever the browser is. */
+    timeZone: 'Africa/Nairobi',
   });
 
 const kes = (cents: number | null) =>

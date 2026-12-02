@@ -194,7 +194,9 @@ export function CustomerBookingForm({
           </div>
           <div>
             <dt className={label}>Status</dt>
-            <dd className="font-extrabold">{BOOKING_STATUS_LABEL[created.status]}</dd>
+            <dd className="font-extrabold">
+              {toPay ? 'Waiting for payment' : BOOKING_STATUS_LABEL[created.status]}
+            </dd>
           </div>
           <div>
             <dt className={label}>{toPay ? 'To pay now' : 'Total'}</dt>
@@ -459,9 +461,11 @@ export function CustomerBookingForm({
       {/* ----------------------------------------------------------- total */}
       <div className={`${card} flex flex-wrap items-center justify-between gap-4`}>
         <div>
-          <p className={label}>{estimate == null ? 'Price' : 'Total, paid when you book'}</p>
+          <p className={label}>
+            {estimate == null || estimate === 0 ? 'Price' : 'Total, paid when you book'}
+          </p>
           <p className="text-xl font-extrabold">
-            {estimate == null ? 'Price on request' : kes(estimate)}
+            {estimate == null ? 'Price on request' : estimate === 0 ? 'Free' : kes(estimate)}
           </p>
           <p className="text-muted text-[0.75rem] font-semibold">
             {estimate != null && estimate > 0

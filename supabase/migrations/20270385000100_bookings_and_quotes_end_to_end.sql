@@ -9,7 +9,9 @@
 --
 --  1. A catalogue item the merchant lists as something booked (appointment,
 --     service, table, rental, ticket, seats or trip) with a price becomes a
---     bookable_resource, kept in step with the item (catalogue_item_id).
+--     bookable_resource, kept in step with the item (catalogue_item_id). A
+--     restaurant's table is booked even when free (owner, 2 Dec 2026); its
+--     food stays in the cart.
 --     Items without a price, transfers, requests and passes stay quotes.
 --  2. The offerings editor's booked types (tour, rental, ticket, group
 --     session, appointment, space, field service) set the item's kind, so
@@ -103,7 +105,9 @@ begin
 
   v_kind := i.kind::text;
   v_bookable := v_kind in ('appointment', 'service', 'table', 'rental', 'ticket', 'seats', 'trip')
-                and coalesce(i.price_kes, 0) > 0
+                -- A table is booked even when it is free (owner, 2 Dec 2026: "If the
+                -- restaurant has an option for table reservation, use the option to book").
+                and (coalesce(i.price_kes, 0) > 0 or v_kind = 'table')
                 -- Laundry is a cart order with a pickup time (owner, 11 Nov 2026).
                 and not exists (select 1 from public.merchant m where m.id = i.merchant_id
                                   and coalesce(m.category_key, m.category::text) in ('laundry', 'laundry_cleaning'));
@@ -140,7 +144,7 @@ begin
       capacity, duration_minutes, min_notice_minutes, instant_confirm, active, catalogue_item_id)
     values (
       i.merchant_id, v_model, v_kind, left(btrim(i.name), 200), left(i.description, 2000),
-      i.price_kes::bigint * 100, v_unit, false, v_cap, v_dur, 60, true,
+      coalesce(nullif(i.price_kes, 0), 0)::bigint * 100, v_unit, false, v_cap, v_dur, 60, true,
       coalesce(i.available, true) and not coalesce(i.sold_out, false), i.id)
     returning * into r;
     perform audit.log('system'::public.actor_type, 'merchants', 'booking.resource_synced',
@@ -154,7 +158,7 @@ begin
            kind = v_kind,
            name = left(btrim(i.name), 200),
            description = left(i.description, 2000),
-           price_cents = i.price_kes::bigint * 100,
+           price_cents = coalesce(nullif(i.price_kes, 0), 0)::bigint * 100,
            price_unit = v_unit,
            quote_required = false,
            capacity = v_cap,
@@ -248,8 +252,8 @@ begin
     when 'RENTAL_ASSET_V1' then 'rental'
     else null end;
   if v_kind is null or i.booking_offering_id is not null
-     or coalesce(d ->> 'priceMode', '') not in ('fixed', 'unit')
-     or coalesce(i.price_kes, 0) <= 0 then
+     or (v_kind <> 'table' and (coalesce(d ->> 'priceMode', '') not in ('fixed', 'unit')
+                               or coalesce(i.price_kes, 0) <= 0)) then
     return null;
   end if;
 

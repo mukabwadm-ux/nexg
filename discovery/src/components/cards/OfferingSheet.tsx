@@ -253,8 +253,13 @@ export interface OfferingSheetProps {
  */
 export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, trip, ride, listed = 0, onList, request, onKeep, onForget, context, onOpenStore, onOpenDetail, eyebrow }: OfferingSheetProps) {
   const today = localDateKey();
-  const block = itemSheetBlock(merchant, item, kind, { context, detail: Boolean(onOpenDetail), today });
-  const copy = kindPresentation[kind];
+  const listed0 = itemSheetBlock(merchant, item, kind, { context, detail: Boolean(onOpenDetail), today });
+  // A bookable resource is booked on NexG (owner's rule: a bookable resource shows Book): the booking page asks the
+  // time. An unpriced item in a cart store is a request for a price instead (2 Dec 2026).
+  const resourceId = useBookableResource(merchant.id, item.id);
+  const block: typeof listed0 = listed0.type === 'cart' && !resourceId && cartBlock(item) === 'unpriced'
+    ? { type: 'request', form: 'task' } : listed0;
+  const copy = kindPresentation[block !== listed0 ? 'task' : kind];
   const naming = catalogNaming(merchant);
   const sheet = useSheet(onClose);
   const titleId = useId();
@@ -274,9 +279,7 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
   const [quantity, setQuantity] = useState(() => Math.max(1, Math.min(MAX_CART_QUANTITY, inCart || 1)));
 
   // Requests: the store keeps them (onKeep), or with a context this device keeps them where the store's page reads them.
-  // A bookable resource is booked on NexG (owner's rule: a bookable resource shows Book): the booking page asks the time.
-  const resourceId = useBookableResource(merchant.id, item.id);
-  const booking = Boolean(resourceId) && (block.type === 'request' || block.type === 'vehicle');
+  const booking = Boolean(resourceId) && block.type !== 'detail';
   const asking = !booking && (block.type === 'request' || block.type === 'vehicle');
   const keepsOwn = asking && Boolean(context) && !onKeep;
   const [own, setOwn] = useState<KeptRequest | undefined>(() => (keepsOwn ? readItemRequest(deviceStorage(), merchant, item.id, today) : undefined));
@@ -305,8 +308,8 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
 
   const submit = () => {
     if (block.type === 'detail') { onOpenDetail?.(); return; }
-    if (block.type === 'cart') { order(); return; }
     if (booking && resourceId) { window.location.assign(bookHref(merchant.id, resourceId)); return; }
+    if (block.type === 'cart') { order(); return; }
     const issue = requestProblem(block, draft);
     if (issue) { setError(issue); return; }
     setError('');
@@ -342,7 +345,11 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
   let removable = false;
   let stepper: ReactNode;
   let chip: string | undefined;
-  if (block.type === 'cart') {
+  if (booking) {
+    action = <><span className="item-sheet__label">Book</span><ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" /></>;
+    disabled = unavailable;
+    note = unavailable ? `This ${naming.item} is currently unavailable.` : 'Pick a time, then pay to confirm it.';
+  } else if (block.type === 'cart') {
     const next = cartAction({ item, reason, quantity, inCart, context, canOpenStore: Boolean(onOpenStore) });
     action = <><span className="item-sheet__label">{next.label}</span>{next.type === 'in-cart' && <Check size={18} strokeWidth={1.75} aria-hidden="true" />}
       {next.total && <><span className="item-sheet__dot" aria-hidden="true">·</span><span className="item-sheet__total">{next.total}</span></>}</>;
@@ -352,10 +359,6 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
     removable = inCart > 0 && Boolean(onList);
     if (!reason) stepper = <Stepper label="Quantity" value={quantity} min={1} max={MAX_CART_QUANTITY} onChange={changeQuantity} />;
     if (inCart > 0) chip = `${inCart} in your cart`;
-  } else if (booking) {
-    action = <><span className="item-sheet__label">Book</span><ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" /></>;
-    disabled = unavailable;
-    note = unavailable ? `This ${naming.item} is currently unavailable.` : 'Pick a time, then pay to confirm it.';
   } else if (block.type === 'detail') {
     action = <><span className="item-sheet__label">{detailAction[block.page]}</span><ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" /></>;
   } else {
@@ -431,7 +434,7 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
             <h2 id={titleId} className="item-sheet__title">{item.name}</h2>
           </div>
           <div className="item-sheet__price-row">
-            <p className={`item-sheet__price${unavailable ? ' is-unavailable' : ''}`}>{offeringPrice(item, kind)}</p>
+            <p className={`item-sheet__price${unavailable ? ' is-unavailable' : ''}`}>{resourceId && !(typeof item.price === 'number' && item.price > 0) ? 'Free to book' : offeringPrice(item, kind)}</p>
             {chip && <p className="item-sheet__chip"><Check size={14} strokeWidth={1.75} aria-hidden="true" />{chip}</p>}
           </div>
           {description && <p className="item-sheet__description">{description}</p>}
