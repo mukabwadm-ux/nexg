@@ -13147,6 +13147,82 @@ export type Database = {
           },
         ];
       };
+      discovery_banner: {
+        Row: {
+          accent: string;
+          action_label: string;
+          builtin_image: string | null;
+          category_ids: string[];
+          created_at: string;
+          created_by: string | null;
+          description: string;
+          ends_at: string | null;
+          id: string;
+          image_path: string | null;
+          is_active: boolean;
+          slug: string | null;
+          sort: number;
+          starts_at: string | null;
+          title: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          accent: string;
+          action_label: string;
+          builtin_image?: string | null;
+          category_ids: string[];
+          created_at?: string;
+          created_by?: string | null;
+          description: string;
+          ends_at?: string | null;
+          id?: string;
+          image_path?: string | null;
+          is_active?: boolean;
+          slug?: string | null;
+          sort?: number;
+          starts_at?: string | null;
+          title: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          accent?: string;
+          action_label?: string;
+          builtin_image?: string | null;
+          category_ids?: string[];
+          created_at?: string;
+          created_by?: string | null;
+          description?: string;
+          ends_at?: string | null;
+          id?: string;
+          image_path?: string | null;
+          is_active?: boolean;
+          slug?: string | null;
+          sort?: number;
+          starts_at?: string | null;
+          title?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'discovery_banner_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'staff_user';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'discovery_banner_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'staff_user';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       dispatch_zone_setting: {
         Row: {
           expires_at: string | null;
@@ -20636,6 +20712,110 @@ export type Database = {
           path?: string;
         };
         Relationships: [];
+      };
+      host_invite: {
+        Row: {
+          accepted_at: string | null;
+          accepted_user_id: string | null;
+          created_at: string;
+          email: string;
+          host_id: string;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          role: string;
+          units: string[] | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          accepted_user_id?: string | null;
+          created_at?: string;
+          email: string;
+          host_id: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          role?: string;
+          units?: string[] | null;
+        };
+        Update: {
+          accepted_at?: string | null;
+          accepted_user_id?: string | null;
+          created_at?: string;
+          email?: string;
+          host_id?: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          role?: string;
+          units?: string[] | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'host_invite_host_id_fkey';
+            columns: ['host_id'];
+            isOneToOne: false;
+            referencedRelation: 'console_host_directory_v';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'host_invite_host_id_fkey';
+            columns: ['host_id'];
+            isOneToOne: false;
+            referencedRelation: 'finance_host_v';
+            referencedColumns: ['host_id'];
+          },
+          {
+            foreignKeyName: 'host_invite_host_id_fkey';
+            columns: ['host_id'];
+            isOneToOne: false;
+            referencedRelation: 'host';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'host_invite_host_id_fkey';
+            columns: ['host_id'];
+            isOneToOne: false;
+            referencedRelation: 'host_earnings_v';
+            referencedColumns: ['host_id'];
+          },
+          {
+            foreignKeyName: 'host_invite_host_id_fkey';
+            columns: ['host_id'];
+            isOneToOne: false;
+            referencedRelation: 'host_home_v';
+            referencedColumns: ['host_id'];
+          },
+          {
+            foreignKeyName: 'host_invite_host_id_fkey';
+            columns: ['host_id'];
+            isOneToOne: false;
+            referencedRelation: 'host_money_reconciliation_v';
+            referencedColumns: ['host_id'];
+          },
+          {
+            foreignKeyName: 'host_invite_host_id_fkey';
+            columns: ['host_id'];
+            isOneToOne: false;
+            referencedRelation: 'host_settings_v';
+            referencedColumns: ['host_id'];
+          },
+          {
+            foreignKeyName: 'host_invite_host_id_fkey';
+            columns: ['host_id'];
+            isOneToOne: false;
+            referencedRelation: 'host_setup_progress_v';
+            referencedColumns: ['host_id'];
+          },
+          {
+            foreignKeyName: 'host_invite_host_id_fkey';
+            columns: ['host_id'];
+            isOneToOne: false;
+            referencedRelation: 'host_today_v';
+            referencedColumns: ['host_id'];
+          },
+        ];
       };
       host_invoice: {
         Row: {
@@ -66169,6 +66349,9 @@ export type Database = {
       };
       settings_pricing_v: {
         Row: {
+          api_airport_transfer: number | null;
+          api_intercity_transfer: number | null;
+          api_venue_booking: number | null;
           cash_handling: number | null;
           category: string | null;
           city_id: string | null;
@@ -67906,6 +68089,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      fn_host_units_checked: { Args: { p_host_id: string; p_units: string[] }; Returns: string[] };
       fn_integration_rotation_due: {
         Args: {
           i: Omit<
@@ -71370,6 +71554,10 @@ export type Database = {
         };
       };
       rpc_developer_session: { Args: { p_activity?: boolean }; Returns: Json };
+      rpc_discovery_banner_delete: { Args: { p_id: string }; Returns: Json };
+      rpc_discovery_banner_reorder: { Args: { p_ids: string[] }; Returns: Json };
+      rpc_discovery_banner_save: { Args: { p_banner: Json; p_id: string }; Returns: Json };
+      rpc_discovery_banner_set_active: { Args: { p_active: boolean; p_id: string }; Returns: Json };
       rpc_dispatch_assign_manual: {
         Args: { p_job_id: string; p_reason: string; p_rider_id: string };
         Returns: Json;
@@ -72847,6 +73035,12 @@ export type Database = {
         Args: { p_host_id: string };
         Returns: Database['public']['Enums']['host_status'];
       };
+      rpc_host_invite_member: {
+        Args: { p_email: string; p_host_id: string; p_role?: string; p_units?: string[] };
+        Returns: Json;
+      };
+      rpc_host_invite_revoke: { Args: { p_invite_id: string }; Returns: Json };
+      rpc_host_invites_accept: { Args: Record<PropertyKey, never>; Returns: Json };
       rpc_host_listing_checklist: {
         Args: { p_host_id: string };
         Returns: {
@@ -72873,6 +73067,11 @@ export type Database = {
         Args: { p_entry: Json; p_host_id: string; p_id: string };
         Returns: string;
       };
+      rpc_host_member_remove: { Args: { p_host_id: string; p_user_id: string }; Returns: Json };
+      rpc_host_member_update: {
+        Args: { p_host_id: string; p_role: string; p_units?: string[]; p_user_id: string };
+        Returns: Json;
+      };
       rpc_host_message_read: { Args: { p_conversation: string }; Returns: Json };
       rpc_host_message_reply: {
         Args: { p_body: string; p_conversation: string; p_idempotency_key?: string };
@@ -72890,6 +73089,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      rpc_host_my_sessions: { Args: Record<PropertyKey, never>; Returns: Json };
       rpc_host_package_archive: { Args: { p_package_id: string }; Returns: Json };
       rpc_host_package_upsert: {
         Args: { p_host_id: string; p_package: Json; p_package_id?: string };
@@ -72922,6 +73122,7 @@ export type Database = {
       rpc_host_payout_mine: { Args: { p_host_id: string }; Returns: Json };
       rpc_host_payout_verify: { Args: { p_host_id: string; p_version: number }; Returns: Json };
       rpc_host_payouts: { Args: Record<PropertyKey, never>; Returns: Json };
+      rpc_host_priority_rules_set: { Args: { p_host_id: string; p_rules: Json }; Returns: Json };
       rpc_host_reapply: {
         Args: { p_host_id: string };
         Returns: Database['public']['Enums']['host_status'];
@@ -73251,6 +73452,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      rpc_host_team: { Args: { p_host_id: string }; Returns: Json };
       rpc_host_verify: {
         Args: { p_evidence?: Json; p_host_id: string; p_method: string };
         Returns: {
@@ -80728,6 +80930,9 @@ export type Database = {
       };
       pricing_v: {
         Row: {
+          api_airport_transfer: number | null;
+          api_intercity_transfer: number | null;
+          api_venue_booking: number | null;
           cash_handling: number | null;
           category: string | null;
           city_id: string | null;
