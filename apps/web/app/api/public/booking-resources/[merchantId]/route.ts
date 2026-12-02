@@ -22,17 +22,25 @@ const id = z.string().uuid();
 export async function GET(_request: Request, { params }: { params: { merchantId: string } }) {
   const merchant = id.safeParse(params.merchantId);
   if (!merchant.success) return Response.json({ resources: [] }, { status: 404 });
-  const { data, error } = await (createPublicClient() as unknown as {
-    from: (t: string) => {
-      select: (c: string) => {
-        eq: (c: string, v: unknown) => {
-          eq: (c: string, v: unknown) => {
-            limit: (n: number) => PromiseLike<{ data: unknown; error: unknown }>;
+  const { data, error } = await (
+    createPublicClient() as unknown as {
+      from: (t: string) => {
+        select: (c: string) => {
+          eq: (
+            c: string,
+            v: unknown,
+          ) => {
+            eq: (
+              c: string,
+              v: unknown,
+            ) => {
+              limit: (n: number) => PromiseLike<{ data: unknown; error: unknown }>;
+            };
           };
         };
       };
-    };
-  })
+    }
+  )
     .from('bookable_resource')
     .select('id, catalogue_item_id, name, model, price_cents, price_unit')
     .eq('merchant_id', merchant.data)

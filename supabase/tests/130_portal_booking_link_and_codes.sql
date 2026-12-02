@@ -55,7 +55,7 @@ select is((select count(*)::int from public.catalogue_setup_review
   'A linked item is not left for review.');
 -- Without a usable engine link, a priced space is booked on NexG itself
 -- (20270385000100: a booked item with a price becomes a bookable resource).
-select is((select kind::text || ' ' || coalesce(r.model, '-') from public.catalogue_item i
+select is((select i.kind::text || ' ' || coalesce(r.model, '-') from public.catalogue_item i
              left join public.bookable_resource r on r.catalogue_item_id = i.id
             where i.id = 'c1300000-0000-4000-8000-0000000000d2'),
   'table exclusive', 'Without a usable link the item is booked on NexG itself...');

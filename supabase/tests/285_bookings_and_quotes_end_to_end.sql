@@ -129,7 +129,7 @@ select is((select intent::text || ' ' || booking_step || ' ' || (expires_at = b.
             where p.resource_booking_id = (select v::uuid from t where k = 'b1')),
   'booking full true', 'It is a booking payment in full, open until the booking''s deadline.');
 
-update public.payment set state = 'paid', paid_at = now(), updated_at = now()
+update public.payment set state = 'paid', paid_at = now(), updated_at = now(), provider = 'paystack', provider_ref = 'T285-' || id::text
  where resource_booking_id = (select v::uuid from t where k = 'b1');
 select is((select status::text || ' ' || paid_cents from public.booking where id = (select v::uuid from t where k = 'b1')),
   'confirmed 350000', 'Paid, the booking is confirmed.');
@@ -221,7 +221,7 @@ select is((select status from public.quote_request where id = (select v::uuid fr
   'accepted', 'The quote is accepted.');
 reset role;
 
-update public.payment set state = 'paid', paid_at = now(), updated_at = now()
+update public.payment set state = 'paid', paid_at = now(), updated_at = now(), provider = 'paystack', provider_ref = 'T285-' || id::text
  where quote_request_id = (select v::uuid from t where k = 'q1');
 select is((select status || ' ' || paid_cents from public.quote_request where id = (select v::uuid from t where k = 'q1')),
   'paid 400000', 'Paid, the request is paid.');
