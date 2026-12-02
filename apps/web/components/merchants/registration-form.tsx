@@ -15,7 +15,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
  * The merchant registration form from /merchants/register, on /merchants.
  * Same form, same saving, same email check before Submit; it only decides
  * what to show from who is reading:
- * - nobody yet: an anonymous session starts once the form is near the screen;
+ * - nobody yet: the form, with an anonymous session started when they begin to use it;
  * - someone with a draft: the draft, to carry on;
  * - someone whose application is in: a way to their workspace instead.
  */
@@ -32,7 +32,12 @@ export async function MerchantRegistrationForm() {
 
   const client = createClient();
   const { data, error } = await client.auth.getUser();
-  if (error || !data.user) return <RegistrationSessionStart />;
+  if (error || !data.user)
+    return (
+      <RegistrationSessionStart
+        emailOtpEnabled={process.env.MERCHANT_EMAIL_OTP_ENABLED !== 'false'}
+      />
+    );
 
   const existing = await client.rpc('fn_partner_home');
   const home = existing.data as { kind?: string; id?: string } | null;
