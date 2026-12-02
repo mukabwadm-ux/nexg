@@ -13,20 +13,15 @@ import {
   nairobiDate,
   timeLabel,
 } from '@/lib/booking/customer';
-import { PayInFull } from '@/components/pay/pay-in-full';
 import { createClient } from '@/lib/supabase/client';
 import { discoverMerchantHref } from '@/lib/discover-links';
 
-/**
- * The customer's bookings, with Cancel while the business's cut-off allows it,
- * and Pay for one held until it is paid.
- */
+/** The customer's bookings, with Cancel while the business's cut-off allows it. */
 export function MyBookings({ bookings }: { bookings: MyBooking[] | null }) {
   const router = useRouter();
   const db = React.useMemo(() => createClient() as unknown as SupabaseClient, []);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [paying, setPaying] = React.useState<string | null>(null);
 
   if (bookings == null) {
     return (
@@ -98,24 +93,13 @@ export function MyBookings({ bookings }: { bookings: MyBooking[] | null }) {
                 {b.reference}
               </span>
               <span className="text-muted block text-[0.75rem] font-bold">
-                {b.awaiting_payment && b.status === 'pending'
-                  ? `Waiting for payment${b.payment_due_by ? ` until ${timeLabel(b.payment_due_by)}` : ''}`
-                  : BOOKING_STATUS_LABEL[b.status]}
+                {BOOKING_STATUS_LABEL[b.status]}
               </span>
             </span>
             <span className="flex items-center gap-3">
               <span className="text-right text-[0.875rem] font-extrabold">
                 {b.total_cents == null ? 'Price on request' : kes(b.total_cents)}
               </span>
-              {b.awaiting_payment && b.status === 'pending' && (b.total_cents ?? 0) > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setPaying(paying === b.id ? null : b.id)}
-                  className="bg-gold text-ink rounded-lg px-3 py-1.5 text-[0.75rem] font-extrabold"
-                >
-                  Pay
-                </button>
-              )}
               {b.can_cancel && (
                 <button
                   type="button"
@@ -127,15 +111,6 @@ export function MyBookings({ bookings }: { bookings: MyBooking[] | null }) {
                 </button>
               )}
             </span>
-            {paying === b.id && (
-              <div className="w-full">
-                <PayInFull
-                  endpoint={`/api/customer/checkout/resource-bookings/${encodeURIComponent(b.id)}/payment`}
-                  amountCents={b.total_cents!}
-                  onPaid={() => router.refresh()}
-                />
-              </div>
-            )}
           </li>
         ))}
       </ul>

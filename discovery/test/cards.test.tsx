@@ -128,11 +128,11 @@ test('expanded states ask kind-specific questions and say plainly that nothing i
   assert.doesNotMatch(render('service'), /At my place/);
 });
 
-test('wording is production wording: purchases go to the NexG cart, requests go to the business for a price', () => {
+test('wording is production wording: purchases go to the NexG cart, quotes go to NexG, other requests stay on this device', () => {
   for (const kind of kinds) {
     for (const text of Object.values(kindPresentation[kind])) assert.doesNotMatch(text, /demo|sample/i, kind);
     assert.match(kindPresentation[kind].pending,
-      kind === 'product' || kind === 'dish' ? /cart|checkout/i : /replies with a price/, kind);
+      kind === 'product' || kind === 'dish' ? /cart|checkout/i : kind === 'task' ? /NexG confirms the price/ : /this device/, kind);
   }
   assert.equal(transferCardAction, 'Select');
 });

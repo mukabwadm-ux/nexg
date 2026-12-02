@@ -4,43 +4,24 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * A customer asks a business for a price: an unpriced item, an airport
- * transfer (a quote per trip, owner 2 Dec 2026), a service quoted after review,
- * or any request from Discovery's item sheet.
+ * A customer asks a business for a quote (vehicle servicing and other "quoted after review"
+ * offerings in Discovery). Until 20 Nov 2026 Discovery only kept these on the device ("Sending
+ * them isn't on the website yet"), so nobody ever saw them.
  *
- * The request goes to the business itself (rpc_quote_request_create,
- * 20270385000100): it lands in the merchant portal's Requests inbox, the
- * business's team is told, and the business replies with a price or declines.
- * The customer follows it under Account > Requests and pays the price there.
- * (Until 2 Dec 2026 a request became a NexG support ticket the business never
- * saw.)
+ * The request becomes a support ticket on the customer's own account (or guest session), with
+ * the business and offering attached, through rpc_my_support_ticket_create: the same rate limit,
+ * reference, notification and audit as any other ticket. NexG's team confirms the price with
+ * the business and replies; the ticket then shows in the customer's account.
  */
 const body = z.object({
-  merchantId: z.string().uuid(),
+  merchantId: z.string().trim().min(1).max(100),
   merchantName: z.string().trim().max(200).optional(),
-  itemId: z.string().trim().max(100).optional(),
-  itemName: z.string().trim().min(1).max(200),
+  itemId: z.string().trim().max(100),
+  itemName: z.string().trim().max(200),
   answers: z.record(z.unknown()).default({}),
 });
 
-const uuid = z.string().uuid();
-
-/** Only short plain answers are kept: text, numbers and yes/no, under known-sized keys. */
-function cleanAnswers(answers: Record<string, unknown>) {
-  const out: Record<string, string | number | boolean> = {};
-  for (const [key, value] of Object.entries(answers).slice(0, 30)) {
-    if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(key)) continue;
-    if (typeof value === 'string') {
-      const text = value.trim().slice(0, 1000);
-      if (text) out[key] = text;
-    } else if (typeof value === 'number' && Number.isFinite(value)) {
-      out[key] = value;
-    } else if (typeof value === 'boolean') {
-      out[key] = value;
-    }
-  }
-  return out;
-}
+const text = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 1000) : '');
 
 export async function POST(request: NextRequest) {
   const parsed = body.safeParse(await request.json().catch(() => null));
@@ -64,18 +45,26 @@ export async function POST(request: NextRequest) {
       { status: 401 },
     );
 
-  const { merchantId, itemId, itemName, answers } = parsed.data;
-  const item = uuid.safeParse(itemId);
+  const { merchantId, merchantName, itemId, itemName, answers } = parsed.data;
+  const lines = [
+    `Quote request: ${itemName}${merchantName ? ` from ${merchantName}` : ''}.`,
+    text(answers.brief) && `What they need: ${text(answers.brief)}`,
+    text(answers.date) &&
+      `When: ${text(answers.date)}${text(answers.time) ? ` ${text(answers.time)}` : ''}`,
+    text(answers.place) && `Where: ${text(answers.place)}`,
+    text(answers.budget) && `Budget: ${text(answers.budget)}`,
+    text(answers.contact) && `Contact: ${text(answers.contact)}`,
+    text(answers.notes) && `Notes: ${text(answers.notes)}`,
+  ].filter(Boolean);
+
   const { data, error } = await (
     supabase.rpc as unknown as (
       fn: string,
       args: Record<string, unknown>,
     ) => Promise<{ data: unknown; error: { message: string } | null }>
-  )('rpc_quote_request_create', {
-    p_merchant_id: merchantId,
-    p_item_id: item.success ? item.data : null,
-    p_item_name: itemName,
-    p_answers: cleanAnswers(answers),
+  )('rpc_my_support_ticket_create', {
+    p_body: lines.join('\n'),
+    p_details: { kind: 'quote_request', merchant_id: merchantId, item_id: itemId, answers },
   });
   if (error) return NextResponse.json({ ok: false, message: error.message }, { status: 422 });
 
@@ -83,6 +72,6 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     reference,
-    message: `Sent${reference ? ` (${reference})` : ''}. The business replies with a price; follow it under Account > Requests.`,
+    message: `Sent${reference ? ` (${reference})` : ''}. NexG confirms the price with the business and replies to you.`,
   });
 }

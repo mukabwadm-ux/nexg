@@ -57,7 +57,7 @@ export async function loadBookingBoard(
     db
       .from('booking')
       .select(
-        'id, reference, resource_id, starts_at, ends_at, quantity, status, guest_name, guest_phone, notes, total_cents, source, paid_at, payment_due_by',
+        'id, reference, resource_id, starts_at, ends_at, quantity, status, guest_name, guest_phone, notes, total_cents, source',
       )
       .eq('merchant_id', merchantId)
       .gte('ends_at', new Date(Date.now() - 7 * 864e5).toISOString())

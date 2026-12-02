@@ -12,7 +12,6 @@ import {
 import { SignOut } from '@/components/partner/sign-out';
 import { BusinessSwitcher } from '@/components/merchant/workspace/business-switcher';
 import { listBusinesses } from '@/lib/current-business';
-import { loadMerchantShape, navAllowed } from '@/lib/merchant-shape';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
@@ -94,18 +93,9 @@ export default async function MerchantLayout({ children }: { children: React.Rea
   ) : null;
 
   if (me.access.state !== 'legacy') {
-    /* Built-in bookings and quote requests (20270385000100), shown to a
-       business that takes them (lib/merchant-shape). */
-    const shape = me.access.operations
-      ? await loadMerchantShape(createClient(), me.id, m.orders_open ?? 0)
-      : null;
     const destinations: MerchantWorkspaceNavItem[] = [
       { label: 'Home', href: '/merchant' },
       { label: 'Work', href: '/merchant/work' },
-      ...(shape?.bookings ? [{ label: 'Bookings' as const, href: '/merchant/bookings' }] : []),
-      ...(shape && navAllowed('/merchant/quotes', shape)
-        ? [{ label: 'Requests' as const, href: '/merchant/quotes' }]
-        : []),
       { label: 'Offerings', href: '/merchant/offerings' },
       { label: 'Availability', href: '/merchant/availability' },
       { label: 'Business', href: '/merchant/business' },

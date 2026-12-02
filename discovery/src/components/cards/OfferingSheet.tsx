@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent,
 import { ArrowRight, Check, ChevronRight, Heart, Minus, Plus, Trash2, X } from 'lucide-react';
 import type { CatalogItem, CatalogModifierGroup, Merchant } from '../../providers/DiscoveryProvider';
 import { nexgCheckoutUrl } from '../../cart/nexgCart';
-import { bookHref, sendQuoteRequest, useBookableResource } from '../../data/bookable';
 import { catalogNaming } from '../../data/catalogSections';
 import {
   cartAction, cartSheetNote, detailAction, itemSheetBlock, readItemRequest,
@@ -253,13 +252,8 @@ export interface OfferingSheetProps {
  */
 export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, trip, ride, listed = 0, onList, request, onKeep, onForget, context, onOpenStore, onOpenDetail, eyebrow }: OfferingSheetProps) {
   const today = localDateKey();
-  const listed0 = itemSheetBlock(merchant, item, kind, { context, detail: Boolean(onOpenDetail), today });
-  // A bookable resource is booked on NexG (owner's rule: a bookable resource shows Book): the booking page asks the
-  // time. An unpriced item in a cart store is a request for a price instead (2 Dec 2026).
-  const resourceId = useBookableResource(merchant.id, item.id);
-  const block: typeof listed0 = listed0.type === 'cart' && !resourceId && cartBlock(item) === 'unpriced'
-    ? { type: 'request', form: 'task' } : listed0;
-  const copy = kindPresentation[block !== listed0 ? 'task' : kind];
+  const block = itemSheetBlock(merchant, item, kind, { context, detail: Boolean(onOpenDetail), today });
+  const copy = kindPresentation[kind];
   const naming = catalogNaming(merchant);
   const sheet = useSheet(onClose);
   const titleId = useId();
@@ -279,8 +273,7 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
   const [quantity, setQuantity] = useState(() => Math.max(1, Math.min(MAX_CART_QUANTITY, inCart || 1)));
 
   // Requests: the store keeps them (onKeep), or with a context this device keeps them where the store's page reads them.
-  const booking = Boolean(resourceId) && block.type !== 'detail';
-  const asking = !booking && (block.type === 'request' || block.type === 'vehicle');
+  const asking = block.type === 'request' || block.type === 'vehicle';
   const keepsOwn = asking && Boolean(context) && !onKeep;
   const [own, setOwn] = useState<KeptRequest | undefined>(() => (keepsOwn ? readItemRequest(deviceStorage(), merchant, item.id, today) : undefined));
   const kept = keepsOwn ? own : request;
@@ -308,7 +301,6 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
 
   const submit = () => {
     if (block.type === 'detail') { onOpenDetail?.(); return; }
-    if (booking && resourceId) { window.location.assign(bookHref(merchant.id, resourceId)); return; }
     if (block.type === 'cart') { order(); return; }
     const issue = requestProblem(block, draft);
     if (issue) { setError(issue); return; }
@@ -320,14 +312,25 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
       setOwn(next);
     } else onKeep?.(item, answers);
     setStatus(copy.saved);
-    // Every request goes to the business itself, which replies with a price (2 Dec 2026).
-    void send(answers);
+    // A quoted request goes to NexG, which confirms the price with the business (20 Nov 2026).
+    if (block.type === 'request' && block.form === 'task') void sendQuoteRequest(answers);
   };
-  const send = async (answers: OfferingAnswers) => {
+  const sendQuoteRequest = async (answers: OfferingAnswers) => {
     setStatus('Sending your request…');
-    const outcome = await sendQuoteRequest(merchant, item, answers);
-    if (outcome.ok) setStatus(outcome.message);
-    else { setStatus(''); setError(outcome.message); }
+    try {
+      const response = await fetch('/api/quote-requests', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ merchantId: merchant.id, merchantName: merchant.name, itemId: item.id, itemName: item.name, answers }),
+      });
+      const result = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string; signIn?: boolean };
+      if (result.ok) { setStatus(result.message ?? 'Sent. NexG confirms the price and replies to you.'); return; }
+      setError(result.signIn
+        ? 'Sign in to send your request. It is saved on this device in the meantime.'
+        : result.message ?? 'Your request could not be sent. It is saved on this device; try again.');
+    } catch {
+      setError('Your request could not be sent. It is saved on this device; try again.');
+    }
   };
   const forget = () => {
     if (block.type === 'cart') { onList?.(item, 0); sheet.close(); return; }
@@ -345,11 +348,7 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
   let removable = false;
   let stepper: ReactNode;
   let chip: string | undefined;
-  if (booking) {
-    action = <><span className="item-sheet__label">Book</span><ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" /></>;
-    disabled = unavailable;
-    note = unavailable ? `This ${naming.item} is currently unavailable.` : 'Pick a time, then pay to confirm it.';
-  } else if (block.type === 'cart') {
+  if (block.type === 'cart') {
     const next = cartAction({ item, reason, quantity, inCart, context, canOpenStore: Boolean(onOpenStore) });
     action = <><span className="item-sheet__label">{next.label}</span>{next.type === 'in-cart' && <Check size={18} strokeWidth={1.75} aria-hidden="true" />}
       {next.total && <><span className="item-sheet__dot" aria-hidden="true">·</span><span className="item-sheet__total">{next.total}</span></>}</>;
@@ -434,13 +433,13 @@ export function OfferingSheet({ merchant, item, kind, saved, onSave, onClose, tr
             <h2 id={titleId} className="item-sheet__title">{item.name}</h2>
           </div>
           <div className="item-sheet__price-row">
-            <p className={`item-sheet__price${unavailable ? ' is-unavailable' : ''}`}>{resourceId && !(typeof item.price === 'number' && item.price > 0) ? 'Free to book' : offeringPrice(item, kind)}</p>
+            <p className={`item-sheet__price${unavailable ? ' is-unavailable' : ''}`}>{offeringPrice(item, kind)}</p>
             {chip && <p className="item-sheet__chip"><Check size={14} strokeWidth={1.75} aria-hidden="true" />{chip}</p>}
           </div>
           {description && <p className="item-sheet__description">{description}</p>}
 
           {options.length > 0 && <div className="item-sheet__block item-sheet__options"><OptionGroups groups={options} /></div>}
-          {asking && <section className="item-sheet__block" aria-labelledby={blockId}>
+          {(block.type === 'request' || block.type === 'vehicle') && <section className="item-sheet__block" aria-labelledby={blockId}>
             <h3 id={blockId} className="item-sheet__block-title">{block.type === 'vehicle' ? (block.journey === 'transfer' ? 'Your ride' : 'Your trip') : 'Your request'}</h3>
             <p className="item-sheet__block-lead">{requestIntro(merchant, item, block)}</p>
             <div className="item-sheet__questions">{questions}{notes}</div>

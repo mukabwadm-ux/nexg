@@ -5739,7 +5739,6 @@ export type Database = {
           buffer_minutes: number;
           cancel_cutoff_minutes: number;
           capacity: number;
-          catalogue_item_id: string | null;
           created_at: string;
           description: string | null;
           duration_minutes: number | null;
@@ -5762,7 +5761,6 @@ export type Database = {
           buffer_minutes?: number;
           cancel_cutoff_minutes?: number;
           capacity?: number;
-          catalogue_item_id?: string | null;
           created_at?: string;
           description?: string | null;
           duration_minutes?: number | null;
@@ -5784,7 +5782,6 @@ export type Database = {
           buffer_minutes?: number;
           cancel_cutoff_minutes?: number;
           capacity?: number;
-          catalogue_item_id?: string | null;
           created_at?: string;
           description?: string | null;
           duration_minutes?: number | null;
@@ -5802,41 +5799,6 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [
-          {
-            foreignKeyName: 'bookable_resource_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'catalogue_item';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'bookable_resource_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'catalogue_menu_public';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'bookable_resource_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'catalogue_public';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'bookable_resource_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'catalogue_variant_public';
-            referencedColumns: ['item_id'];
-          },
-          {
-            foreignKeyName: 'bookable_resource_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'featured_live_v';
-            referencedColumns: ['pinned_item_id'];
-          },
           {
             foreignKeyName: 'bookable_resource_merchant_id_fkey';
             columns: ['merchant_id'];
@@ -36357,15 +36319,12 @@ export type Database = {
           provider_fee_cents: number | null;
           provider_receipt: string | null;
           provider_ref: string | null;
-          quote_request_id: string | null;
           reference: string;
-          resource_booking_id: string | null;
           state: Database['public']['Enums']['payment_state'];
           stay_id: string | null;
           updated_at: string;
-          fn_payment_state_of: Json | null;
         };
-        ComputedFields: 'fn_payment_state_of';
+        ComputedFields: never;
         Insert: {
           amount_cents: number;
           authorised_at?: string | null;
@@ -36396,9 +36355,7 @@ export type Database = {
           provider_fee_cents?: number | null;
           provider_receipt?: string | null;
           provider_ref?: string | null;
-          quote_request_id?: string | null;
           reference: string;
-          resource_booking_id?: string | null;
           state?: Database['public']['Enums']['payment_state'];
           stay_id?: string | null;
           updated_at?: string;
@@ -36433,9 +36390,7 @@ export type Database = {
           provider_fee_cents?: number | null;
           provider_receipt?: string | null;
           provider_ref?: string | null;
-          quote_request_id?: string | null;
           reference?: string;
-          resource_booking_id?: string | null;
           state?: Database['public']['Enums']['payment_state'];
           stay_id?: string | null;
           updated_at?: string;
@@ -36754,20 +36709,6 @@ export type Database = {
             columns: ['order_id'];
             isOneToOne: false;
             referencedRelation: 'rider_jobs_v';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'payment_quote_request_id_fkey';
-            columns: ['quote_request_id'];
-            isOneToOne: false;
-            referencedRelation: 'quote_request';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'payment_resource_booking_id_fkey';
-            columns: ['resource_booking_id'];
-            isOneToOne: false;
-            referencedRelation: 'booking';
             referencedColumns: ['id'];
           },
           {
@@ -39597,223 +39538,6 @@ export type Database = {
           zone_id?: string | null;
         };
         Relationships: [];
-      };
-      quote_request: {
-        Row: {
-          accepted_at: string | null;
-          answers: NonNullable<Json>;
-          catalogue_item_id: string | null;
-          closed_at: string | null;
-          completed_at: string | null;
-          created_at: string;
-          customer_id: string;
-          declined_reason: string | null;
-          id: string;
-          item_name: string;
-          merchant_id: string;
-          paid_at: string | null;
-          paid_cents: number | null;
-          payment_reference: string | null;
-          quote_note: string | null;
-          quote_valid_until: string | null;
-          quoted_at: string | null;
-          quoted_by: string | null;
-          quoted_cents: number | null;
-          reference: string;
-          status: string;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          accepted_at?: string | null;
-          answers?: NonNullable<Json>;
-          catalogue_item_id?: string | null;
-          closed_at?: string | null;
-          completed_at?: string | null;
-          created_at?: string;
-          customer_id: string;
-          declined_reason?: string | null;
-          id?: string;
-          item_name: string;
-          merchant_id: string;
-          paid_at?: string | null;
-          paid_cents?: number | null;
-          payment_reference?: string | null;
-          quote_note?: string | null;
-          quote_valid_until?: string | null;
-          quoted_at?: string | null;
-          quoted_by?: string | null;
-          quoted_cents?: number | null;
-          reference: string;
-          status?: string;
-          updated_at?: string;
-        };
-        Update: {
-          accepted_at?: string | null;
-          answers?: NonNullable<Json>;
-          catalogue_item_id?: string | null;
-          closed_at?: string | null;
-          completed_at?: string | null;
-          created_at?: string;
-          customer_id?: string;
-          declined_reason?: string | null;
-          id?: string;
-          item_name?: string;
-          merchant_id?: string;
-          paid_at?: string | null;
-          paid_cents?: number | null;
-          payment_reference?: string | null;
-          quote_note?: string | null;
-          quote_valid_until?: string | null;
-          quoted_at?: string | null;
-          quoted_by?: string | null;
-          quoted_cents?: number | null;
-          reference?: string;
-          status?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'quote_request_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'catalogue_item';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'quote_request_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'catalogue_menu_public';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'quote_request_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'catalogue_public';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'quote_request_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'catalogue_variant_public';
-            referencedColumns: ['item_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_catalogue_item_id_fkey';
-            columns: ['catalogue_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'featured_live_v';
-            referencedColumns: ['pinned_item_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'console_merchant_deactivated_v';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'console_merchant_deleted_v';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'console_merchant_directory_v';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'dispatch_merchant_v';
-            referencedColumns: ['merchant_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'fin_merchant_take_v';
-            referencedColumns: ['merchant_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'finance_merchant_v';
-            referencedColumns: ['merchant_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'merchant';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'merchant_dashboard_v';
-            referencedColumns: ['merchant_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'merchant_home_v';
-            referencedColumns: ['merchant_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'merchant_public';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'merchant_review_stats_v';
-            referencedColumns: ['merchant_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'merchant_settings_v';
-            referencedColumns: ['merchant_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'merchant_setup_progress_v';
-            referencedColumns: ['merchant_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'merchant_traits_public';
-            referencedColumns: ['merchant_id'];
-          },
-          {
-            foreignKeyName: 'quote_request_merchant_id_fkey';
-            columns: ['merchant_id'];
-            isOneToOne: false;
-            referencedRelation: 'merchant_week_money_v';
-            referencedColumns: ['merchant_id'];
-          },
-        ];
       };
       receipt: {
         Row: {
@@ -67918,7 +67642,6 @@ export type Database = {
         Args: { p_current_price: number; p_kind: string; p_payload: Json };
         Returns: boolean;
       };
-      fn_catalogue_item_resource_sync: { Args: { p_item_id: string }; Returns: string };
       fn_category_commission: {
         Args: { p_at?: string; p_category: string; p_city_id: string; p_own: boolean };
         Returns: Json;
@@ -68924,19 +68647,6 @@ export type Database = {
         };
         Returns: string;
       };
-      fn_notify_merchant_team: {
-        Args: {
-          p_body: string;
-          p_href: string;
-          p_kind: string;
-          p_merchant_id: string;
-          p_object_id: string;
-          p_object_type: string;
-          p_title: string;
-          p_tone?: Database['public']['Enums']['notification_tone'];
-        };
-        Returns: undefined;
-      };
       fn_notify_partner: {
         Args: {
           p_body?: string;
@@ -69078,15 +68788,6 @@ export type Database = {
       };
       fn_payment_at_test_tenant: { Args: { p_payment_id: string }; Returns: boolean };
       fn_payment_reference: { Args: Record<PropertyKey, never>; Returns: string };
-      fn_payment_state_of: {
-        Args: {
-          p: Omit<
-            Database['public']['Tables']['payment']['Row'],
-            Database['public']['Tables']['payment']['ComputedFields']
-          >;
-        };
-        Returns: Json;
-      };
       fn_payments_require: { Args: { p_city_id: string; p_what: string }; Returns: string };
       fn_payments_worker_poke: { Args: { p_body?: Json }; Returns: Json };
       fn_paystack_apply: {
@@ -75041,12 +74742,6 @@ export type Database = {
         Args: { p_promotion_id: string; p_status: string };
         Returns: Json;
       };
-      rpc_merchant_quote_complete: { Args: { p_id: string }; Returns: Json };
-      rpc_merchant_quote_decline: { Args: { p_id: string; p_reason?: string }; Returns: Json };
-      rpc_merchant_quote_reply: {
-        Args: { p_amount_kes: number; p_id: string; p_note?: string; p_valid_days?: number };
-        Returns: Json;
-      };
       rpc_merchant_recovery_decide: {
         Args: { p_amount_cents: number; p_method: string; p_note?: string; p_refund_id: string };
         Returns: Json;
@@ -76508,8 +76203,6 @@ export type Database = {
       };
       rpc_payment_begin_featured: { Args: { p_booking_id: string }; Returns: Json };
       rpc_payment_begin_order: { Args: { p_order_id: string }; Returns: Json };
-      rpc_payment_begin_quote: { Args: { p_id: string }; Returns: Json };
-      rpc_payment_begin_resource_booking: { Args: { p_booking_id: string }; Returns: Json };
       rpc_payment_begin_stay: { Args: { p_stay_id: string }; Returns: Json };
       rpc_payment_engine_due: {
         Args: { p_proof: string };
@@ -77054,7 +76747,6 @@ export type Database = {
       rpc_qr_test_scan: { Args: { p_qr_id: string }; Returns: Json };
       rpc_qr_void: { Args: { p_qr_id: string; p_reason: string }; Returns: Json };
       rpc_qr_void_batch: { Args: { p_batch_id: string; p_reason: string }; Returns: Json };
-      rpc_quote_payment_state: { Args: { p_id: string }; Returns: Json };
       rpc_quote_plan: {
         Args: { p_plan_id: string };
         Returns: {
@@ -77107,11 +76799,6 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
-      };
-      rpc_quote_request_cancel: { Args: { p_id: string }; Returns: Json };
-      rpc_quote_request_create: {
-        Args: { p_answers: Json; p_item_id: string; p_item_name: string; p_merchant_id: string };
-        Returns: Json;
       };
       rpc_rate_card_draft_discard: { Args: { p_card_id: string }; Returns: Json };
       rpc_rate_card_draft_save: {
@@ -77396,7 +77083,6 @@ export type Database = {
         };
         Returns: Json;
       };
-      rpc_resource_booking_payment_state: { Args: { p_booking_id: string }; Returns: Json };
       rpc_review_reply: {
         Args: { p_body: string; p_rating_id: string };
         Returns: {

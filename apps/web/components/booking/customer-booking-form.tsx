@@ -19,7 +19,6 @@ import {
   type PublicResource,
   timeLabel,
 } from '@/lib/booking/customer';
-import { PayInFull } from '@/components/pay/pay-in-full';
 import { createClient } from '@/lib/supabase/client';
 
 interface OpenTime {
@@ -33,7 +32,6 @@ interface Session {
   seats_left: number;
 }
 interface Created {
-  id: string;
   reference: string;
   status: MyBooking['status'];
   starts_at: string;
@@ -164,28 +162,19 @@ export function CustomerBookingForm({
   }
 
   if (created) {
-    /* A priced booking is held for 15 minutes and paid in full to confirm it
-       (owner, 2 Dec 2026). */
-    const toPay = created.status === 'pending' && (created.total_cents ?? 0) > 0;
     return (
       <div className={card} role="status">
         <span className="bg-success-bg text-success flex h-11 w-11 items-center justify-center rounded-xl">
           <Check aria-hidden="true" className="h-5 w-5" />
         </span>
         <h2 className="mt-4 text-2xl font-extrabold tracking-tight">
-          {created.status === 'confirmed'
-            ? 'You’re booked'
-            : toPay
-              ? 'Your time is held'
-              : 'Booking requested'}
+          {created.status === 'confirmed' ? 'You’re booked' : 'Booking requested'}
         </h2>
         <p className="text-muted mt-2 text-[0.9375rem] leading-[1.7]">
           {resource.name} at {merchant.name}, {dateTimeLabel(created.starts_at)}.{' '}
           {created.status === 'confirmed'
             ? 'The business has your booking.'
-            : toPay
-              ? 'Pay within 15 minutes to confirm it. Unpaid, the time is released.'
-              : `${merchant.name} will confirm it. You can follow it in your account.`}
+            : `${merchant.name} will confirm it. You can follow it in your account.`}
         </p>
         <dl className="border-border mt-5 grid gap-3 rounded-xl border p-4 text-[0.875rem] sm:grid-cols-3">
           <div>
@@ -194,24 +183,15 @@ export function CustomerBookingForm({
           </div>
           <div>
             <dt className={label}>Status</dt>
-            <dd className="font-extrabold">
-              {toPay ? 'Waiting for payment' : BOOKING_STATUS_LABEL[created.status]}
-            </dd>
+            <dd className="font-extrabold">{BOOKING_STATUS_LABEL[created.status]}</dd>
           </div>
           <div>
-            <dt className={label}>{toPay ? 'To pay now' : 'Total'}</dt>
+            <dt className={label}>To pay at the venue</dt>
             <dd className="font-extrabold">
               {created.total_cents == null ? 'Price on request' : kes(created.total_cents)}
             </dd>
           </div>
         </dl>
-        {toPay && (
-          <PayInFull
-            endpoint={`/api/customer/checkout/resource-bookings/${encodeURIComponent(created.id)}/payment`}
-            amountCents={created.total_cents!}
-            onPaid={() => setCreated((c) => (c ? { ...c, status: 'confirmed' } : c))}
-          />
-        )}
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/account?tab=bookings" className={primary}>
             See your bookings
@@ -461,18 +441,14 @@ export function CustomerBookingForm({
       {/* ----------------------------------------------------------- total */}
       <div className={`${card} flex flex-wrap items-center justify-between gap-4`}>
         <div>
-          <p className={label}>
-            {estimate == null || estimate === 0 ? 'Price' : 'Total, paid when you book'}
-          </p>
+          <p className={label}>{estimate == null ? 'Price' : 'Total, paid at the venue'}</p>
           <p className="text-xl font-extrabold">
-            {estimate == null ? 'Price on request' : estimate === 0 ? 'Free' : kes(estimate)}
+            {estimate == null ? 'Price on request' : kes(estimate)}
           </p>
           <p className="text-muted text-[0.75rem] font-semibold">
-            {estimate != null && estimate > 0
-              ? 'Pay in full to confirm it.'
-              : resource.instant_confirm && !resource.quote_required
-                ? 'Confirmed straight away.'
-                : `${merchant.name} confirms each booking.`}
+            {resource.instant_confirm && !resource.quote_required
+              ? 'Confirmed straight away.'
+              : `${merchant.name} confirms each booking.`}
             {resource.cancel_cutoff_minutes > 0 &&
               ` Cancel online up to ${durationLabel(resource.cancel_cutoff_minutes)} before.`}
           </p>

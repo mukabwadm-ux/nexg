@@ -3,7 +3,6 @@ import { ArrowRight, Heart, Minus, Plus, Trash2 } from 'lucide-react';
 import type { CatalogItem } from '../../providers/DiscoveryProvider';
 import { formatPrice } from '../../lib/formatPrice';
 import { isListKind, kindPresentation, type OfferingKind } from '../../data/offeringKinds';
-import { useBookableResource } from '../../data/bookable';
 import { ImageWithFallback } from '../ImageWithFallback';
 
 /** The price line every card kind shares: a listed price, an unknown price, or unavailability. */
@@ -161,18 +160,9 @@ export function OfferingCard({ item, kind, saved, onSave, onOpen, tag, byline, a
 }) {
   const copy = kindPresentation[kind];
   const unavailable = item.isAvailable === false;
-  // The owner's rule, per item (2 Dec 2026): a bookable resource shows Book, an unpriced item a request, even in a
-  // store whose other items go in the cart.
-  const bookable = Boolean(useBookableResource(item.merchantId, item.id));
-  const unpricedInCart = isListKind(kind) && !bookable && !(typeof item.price === 'number' && item.price > 0);
-  const ownAction = bookable ? 'Book' : unpricedInCart ? 'Request a quote' : undefined;
-  const quickAdd = !actionLabel && !ownAction && isListKind(kind);
-  // A bookable item with no price is free to book (a restaurant table, 2 Dec 2026).
-  const price = bookable && !(typeof item.price === 'number' && item.price > 0) ? 'Free to book' : offeringPrice(item, kind);
+  const quickAdd = !actionLabel && isListKind(kind);
   const chosen = quickAdd && quantity > 0;
-  // The compact tile keeps its +; for an item booked or asked about, it opens the item (no add).
-  const control = (quickAdd || (variant === 'compact' && ownAction && isListKind(kind) && !actionLabel)) &&
-    <QuantityControl item={item} quantity={quantity} unavailable={unavailable} onAdd={quickAdd ? onAdd : undefined} onRemove={quickAdd ? onRemove : undefined} onOpen={onOpen} />;
+  const control = quickAdd && <QuantityControl item={item} quantity={quantity} unavailable={unavailable} onAdd={onAdd} onRemove={onRemove} onOpen={onOpen} />;
 
   if (variant === 'compact') {
     return <article className={`offering-card offering-card--compact offering-card--${kind}${chosen ? ' is-chosen' : ''}${unavailable ? ' is-unavailable' : ''}`} data-discovery-item={item.id} data-merchant-id={item.merchantId}>
@@ -184,7 +174,7 @@ export function OfferingCard({ item, kind, saved, onSave, onOpen, tag, byline, a
       </div>
       <div className="offering-card__body">
         <h3 className="offering-card__title"><button type="button" onClick={() => onOpen(item)}>{item.name}</button></h3>
-        <span className={`offering-card__price${unavailable ? ' is-unavailable' : ''}`}>{unavailable ? 'Unavailable' : price}</span>
+        <span className={`offering-card__price${unavailable ? ' is-unavailable' : ''}`}>{unavailable ? 'Unavailable' : offeringPrice(item, kind)}</span>
       </div>
     </article>;
   }
@@ -205,8 +195,8 @@ export function OfferingCard({ item, kind, saved, onSave, onOpen, tag, byline, a
       {byline && <p className="offering-card__byline">{byline}</p>}
       {line && <p className="offering-card__description">{line}</p>}
       <div className={`offering-card__footer${quickAdd ? '' : ' offering-card__footer--action'}`}>
-        <span className={`offering-card__price${unavailable ? ' is-unavailable' : ''}`}>{price}</span>
-        {control || <button type="button" className="offering-card__action" disabled={unavailable} onClick={() => onOpen(item)}>{ownAction ?? actionLabel ?? copy.cardAction}<ArrowRight size={15} strokeWidth={2} aria-hidden="true" /></button>}
+        <span className={`offering-card__price${unavailable ? ' is-unavailable' : ''}`}>{offeringPrice(item, kind)}</span>
+        {control || <button type="button" className="offering-card__action" disabled={unavailable} onClick={() => onOpen(item)}>{actionLabel ?? copy.cardAction}<ArrowRight size={15} strokeWidth={2} aria-hidden="true" /></button>}
       </div>
     </div>
   </article>;

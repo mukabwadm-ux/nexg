@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
-import { ArrowRight, CalendarDays, Check, Minus, Plus } from 'lucide-react';
-import type { RequestOutcome } from '../../data/bookable';
+import { CalendarDays, Check, Minus, Plus } from 'lucide-react';
 import type { DateRange } from '../../lib/calendar';
 import { DatePicker } from '../DatePicker';
 import { departureLabel, type TripDeparture } from './tripFormat';
@@ -8,44 +7,30 @@ import { departureLabel, type TripDeparture } from './tripFormat';
 export interface TripChoice { dates: DateRange; travellers: number }
 
 /**
- * The booking card. A trip the operator made bookable on NexG shows Book, which opens its departures to pay for
- * (2 Dec 2026). Otherwise it collects a preferred departure and group size and "Request booking" sends them to the
- * operator, who replies with a price. Any change turns the button back.
+ * The booking card. It only collects a preferred departure and group size: "Request booking" keeps the
+ * choice on this device and says plainly that nothing has been sent. Any change turns the button back.
  */
-export function TripBooking({ operator, price, departures, choice, onChange, today, onCustomise, minTravellers = 1, unavailable = false, bookHref, onSend }: {
+export function TripBooking({ operator, price, departures, choice, onChange, today, onCustomise, minTravellers = 1, unavailable = false }: {
   operator: string; price: string; departures: TripDeparture[]; choice: TripChoice; onChange: (choice: TripChoice) => void;
   today: string; onCustomise: () => void; minTravellers?: number; unavailable?: boolean;
-  /** The trip's booking page, when the operator made it bookable on NexG. */
-  bookHref?: string;
-  /** Sends the request to the operator. Without it the choice is only kept here. */
-  onSend?: (choice: TripChoice) => Promise<RequestOutcome>;
 }) {
   const titleId = useId();
   const groupName = useId();
   const travellersId = useId();
   const [savedChoice, setSavedChoice] = useState<string>();
   const [error, setError] = useState('');
-  const [sent, setSent] = useState('');
   const key = JSON.stringify(choice);
   const saved = savedChoice === key;
-  const update = (next: TripChoice) => { setError(''); setSent(''); onChange(next); };
+  const update = (next: TripChoice) => { setError(''); onChange(next); };
   const request = () => {
-    if (bookHref) { window.location.assign(bookHref); return; }
     if (!choice.dates.from) return setError('Choose your preferred departure first.');
     setError(''); setSavedChoice(key);
-    if (onSend) {
-      setSent('Sending your request…');
-      void onSend(choice).then((outcome) => {
-        if (outcome.ok) setSent(outcome.message);
-        else { setSent(''); setError(outcome.message); setSavedChoice(undefined); }
-      });
-    }
   };
-  const status = unavailable ? 'Currently unavailable' : error || sent || (saved ? `Saved on this device. Nothing has been sent to ${operator} yet.` : '');
+  const status = unavailable ? 'Currently unavailable' : error || (saved ? `Saved on this device. Nothing has been sent to ${operator} yet.` : '');
 
   return <section className="trip-booking" aria-labelledby={titleId}>
     <h2 id={titleId} className="trip-booking__price">{price}</h2>
-    <p className="trip-booking__lead">{bookHref ? `Book a departure with ${operator} and pay to confirm it.` : `${operator} confirms the price and availability for your dates and group.`}</p>
+    <p className="trip-booking__lead">{operator} confirms the price and availability for your dates and group.</p>
 
     {departures.length ? <fieldset className="trip-booking__departures">
       <legend className="trip-booking__label">Preferred departure</legend>
@@ -70,7 +55,7 @@ export function TripBooking({ operator, price, departures, choice, onChange, tod
     </div>
 
     <div className="trip-booking__actions">
-      <button type="button" className="trip-booking__primary" disabled={unavailable} onClick={request}>{bookHref ? <>Book<ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></> : saved ? <>{onSend ? 'Request sent' : 'Request saved'}<Check size={18} strokeWidth={2} aria-hidden="true" /></> : 'Request booking'}</button>
+      <button type="button" className="trip-booking__primary" disabled={unavailable} onClick={request}>{saved ? <>Request saved<Check size={18} strokeWidth={2} aria-hidden="true" /></> : 'Request booking'}</button>
       <button type="button" className="trip-booking__secondary" onClick={onCustomise}>Customise this tour</button>
     </div>
     <p role="status" className={`trip-booking__status${error || unavailable ? ' is-error' : saved ? ' is-saved' : ''}`}>{status}</p>

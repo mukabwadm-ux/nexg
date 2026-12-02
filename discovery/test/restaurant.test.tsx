@@ -128,6 +128,5 @@ test('a dish opens the one item sheet: its own options as listed, then the quant
   assert.match(extra, /Optional · up to 2/);
   assert.match(extra, /goes in on its own/);
   assert.doesNotMatch(extra, /class="offering-sheet__primary" disabled=""/);
-  // Unpriced: a request for a price, sent to the restaurant (owner’s rule, 2 Dec 2026).
-  assert.match(sheet(tea), /Price on request[\s\S]*Send request/);
+  assert.match(sheet(tea), /Price on request[\s\S]*has no listed price yet, so it can’t go in the cart/);
 });

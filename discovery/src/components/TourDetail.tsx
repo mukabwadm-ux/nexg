@@ -2,7 +2,6 @@ import { useState, type CSSProperties } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { DiscoveryProvider } from '../providers/DiscoveryProvider';
 import { isTourOperator, tourLabel } from '../data/tourPresentation';
-import { bookHref, sendQuoteRequest, useBookableResource } from '../data/bookable';
 import { localDateKey } from '../data/massagePresentation';
 import { useProviderRead } from '../hooks/useProviderRead';
 import { CatalogState } from './CatalogState';
@@ -34,7 +33,6 @@ export function TourDetail({ merchantId, itemId, provider, onBack, onOperator, o
   const [plan, setPlan] = useState(initialTripPlan);
   const headerHeight = useHeaderHeight();
   const today = localDateKey();
-  const resourceId = useBookableResource(merchantId, itemId);
 
   if (planning && merchant && item) return <TourPlanner merchant={merchant} item={item} plan={plan} onChange={setPlan} onClose={() => { setPlanning(false); window.scrollTo(0, 0); }} />;
 
@@ -65,11 +63,7 @@ export function TourDetail({ merchantId, itemId, provider, onBack, onOperator, o
         <TripFacts facts={tripFacts(item, merchant, tourLabel(merchant))} />
         <aside className="trip-page__booking" aria-label="Request this trip">
           <TripBooking operator={merchant.name} price={tripPrice(item)} departures={upcomingDepartures(trip, today)} choice={choice} onChange={choose}
-            today={today} onCustomise={customise} minTravellers={plan.children + plan.infants + 1} unavailable={item.isAvailable === false}
-            bookHref={resourceId ? bookHref(merchant.id, resourceId) : undefined}
-            onSend={(picked) => sendQuoteRequest(merchant, item, {
-              date: picked.dates.from, endDate: picked.dates.to, travellers: picked.travellers,
-            })} />
+            today={today} onCustomise={customise} minTravellers={plan.children + plan.infants + 1} unavailable={item.isAvailable === false} />
         </aside>
         <div className="trip-page__details">
           <TripOverview text={overview} highlights={trip?.highlights} />
