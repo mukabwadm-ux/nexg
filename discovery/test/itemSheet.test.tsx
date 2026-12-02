@@ -227,7 +227,7 @@ test('the sheet keeps Wolt’s order, shows the store only outside it, and uses 
   assert.match(hireSheet, /Request from/);
   assert.match(hireSheet, /Your trip/);
   assert.match(hireSheet, /Control Hire confirms availability and the final price\./);
-  assert.match(hireSheet, /Requests stay on this device/);
+  assert.match(hireSheet, /Sent to the business, which replies with a price/);
   // Kept on this device by the sheet itself, so the main button works without a store handler.
   assert.doesNotMatch(hireSheet, /class="offering-sheet__primary" disabled=""/);
 });

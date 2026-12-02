@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { AccountHome } from '@/components/account/account-home';
 import { PhoneConfirm } from '@/components/account/phone-confirm';
 import { MyBookings } from '@/components/booking/my-bookings';
+import { MyRequests } from '@/components/booking/my-requests';
 import {
   MyApplications,
   MySavedJobs,
@@ -16,6 +17,7 @@ import { ReceiptList } from '@/components/receipts/receipt-list';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import type { MyBooking } from '@/lib/booking/customer';
+import { QUOTE_COLUMNS, type QuoteRequest } from '@/lib/booking/quotes';
 import { RECEIPT_COLUMNS, receiptAmount, receiptDate, toReceipts } from '@/lib/receipts';
 import { asMyStayReviews, type MyStayReview } from '@/lib/stay-review';
 import { createClient } from '@/lib/supabase/server';
@@ -31,6 +33,7 @@ const TABS = [
   { key: 'receipts', label: 'Receipts' },
   { key: 'orders', label: 'Orders' },
   { key: 'bookings', label: 'Bookings' },
+  { key: 'requests', label: 'Requests' },
   { key: 'stays', label: 'Stays' },
   { key: 'applications', label: 'Job applications' },
   { key: 'saved', label: 'Saved jobs' },
@@ -104,7 +107,7 @@ export default async function AccountPage({ searchParams }: { searchParams?: { t
   if (!user || user.is_anonymous)
     redirect(`/sign-in?next=${encodeURIComponent(`/account?tab=${tab}`)}`);
 
-  const [receipts, orders, stays, bookings, applications, savedJobs, stayReviews] =
+  const [receipts, orders, stays, bookings, applications, savedJobs, stayReviews, requests] =
     await Promise.all([
       tab === 'receipts'
         ? supabase
@@ -162,7 +165,30 @@ export default async function AccountPage({ searchParams }: { searchParams?: { t
             ) => PromiseLike<{ data: unknown }>
           )('rpc_stay_review_mine', {})
         : Promise.resolve({ data: [] }),
+      /* Quote requests (20270385000100), the customer's own through row security. */
+      tab === 'requests'
+        ? supabase
+            .from('quote_request' as never)
+            .select(QUOTE_COLUMNS)
+            .eq('customer_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(50)
+        : Promise.resolve({ data: [], error: null }),
     ]);
+  const requestRows = requests.error ? null : ((requests.data ?? []) as unknown as QuoteRequest[]);
+  const requestMerchants = requestRows?.length
+    ? ((
+        await supabase
+          .from('merchant_public')
+          .select('id, trading_name')
+          .in('id', Array.from(new Set(requestRows.map((r) => r.merchant_id))))
+      ).data ?? [])
+    : [];
+  const merchantNames = Object.fromEntries(
+    (requestMerchants as { id: string | null; trading_name: string | null }[])
+      .filter((m) => m.id && m.trading_name)
+      .map((m) => [m.id!, m.trading_name!]),
+  );
   const reviewOf = new Map(asMyStayReviews(stayReviews.data).map((r) => [r.stay_id, r]));
 
   return (
@@ -262,6 +288,10 @@ export default async function AccountPage({ searchParams }: { searchParams?: { t
             <MyBookings
               bookings={bookings.error ? null : ((bookings.data ?? []) as unknown as MyBooking[])}
             />
+          )}
+
+          {tab === 'requests' && (
+            <MyRequests requests={requestRows} merchantNames={merchantNames} />
           )}
 
           {tab === 'stays' &&

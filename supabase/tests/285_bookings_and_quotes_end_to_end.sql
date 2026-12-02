@@ -103,7 +103,7 @@ set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"c2850000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 insert into t select 'b1', (public.rpc_booking_create((select v::uuid from t where k = 'res'),
-  (current_date + 2)::timestamptz + interval '10 hours')).id::text;
+  (current_date + 2)::timestamptz + interval '10 hours', p_guest_name => 'Amina')).id::text;
 select is((select status::text || ' ' || total_cents from public.booking where id = (select v::uuid from t where k = 'b1')),
   'pending 350000', 'The booking waits for its payment, the whole price.');
 insert into t select 'pay1', public.rpc_payment_begin_resource_booking((select v::uuid from t where k = 'b1'))::text;
@@ -161,7 +161,7 @@ set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"c2850000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 insert into t select 'b2', (public.rpc_booking_create((select v::uuid from t where k = 'res'),
-  (current_date + 3)::timestamptz + interval '10 hours')).id::text;
+  (current_date + 3)::timestamptz + interval '10 hours', p_guest_name => 'Amina')).id::text;
 select public.rpc_payment_begin_resource_booking((select v::uuid from t where k = 'b2'));
 select public.rpc_booking_set_status((select v::uuid from t where k = 'b2'), 'cancelled');
 reset role;

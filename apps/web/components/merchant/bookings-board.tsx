@@ -44,6 +44,9 @@ export interface Booking {
   notes: string | null;
   total_cents: number | null;
   source: string;
+  /** Paid in full by the customer (20270116000400); priced customer bookings wait for it. */
+  paid_at?: string | null;
+  payment_due_by?: string | null;
 }
 
 const card = 'border-border bg-surface rounded-xl border p-4';
@@ -235,8 +238,17 @@ function BookingList({
               <span
                 className={`ml-1 rounded-full px-2 py-0.5 text-[0.625rem] font-extrabold uppercase ${STATUS_TONE[b.status]}`}
               >
-                {b.status === 'blocked' ? 'blocked' : b.status.replace('_', ' ')}
+                {b.status === 'pending' && !b.paid_at && b.payment_due_by
+                  ? 'awaiting payment'
+                  : b.status === 'blocked'
+                    ? 'blocked'
+                    : b.status.replace('_', ' ')}
               </span>
+              {b.paid_at ? (
+                <span className="bg-success-bg text-success ml-1 rounded-full px-2 py-0.5 text-[0.625rem] font-extrabold uppercase">
+                  paid
+                </span>
+              ) : null}
             </p>
             <p className="text-muted text-[0.75rem] font-semibold">
               {fmt(b.starts_at)} → {fmt(b.ends_at)}
@@ -250,13 +262,16 @@ function BookingList({
           <div className="flex gap-2">
             {b.status === 'pending' ? (
               <>
-                <button
-                  className={primary}
-                  disabled={busy}
-                  onClick={() => onStatus(b.id, 'confirmed')}
-                >
-                  Confirm
-                </button>
+                {/* A priced customer booking is confirmed by its payment, not by hand. */}
+                {b.payment_due_by && !b.paid_at ? null : (
+                  <button
+                    className={primary}
+                    disabled={busy}
+                    onClick={() => onStatus(b.id, 'confirmed')}
+                  >
+                    Confirm
+                  </button>
+                )}
                 <button
                   className={quiet}
                   disabled={busy}

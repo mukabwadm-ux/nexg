@@ -53,11 +53,16 @@ select is((select kind::text || ' ' || booking_offering_id from public.catalogue
 select is((select count(*)::int from public.catalogue_setup_review
             where item_id = 'c1300000-0000-4000-8000-0000000000d1' and kind = 'booking_kind'), 0,
   'A linked item is not left for review.');
-select is((select kind::text from public.catalogue_item where id = 'c1300000-0000-4000-8000-0000000000d2'),
-  'buy', 'Without a usable link the item is left as it is...');
+-- Without a usable engine link, a priced space is booked on NexG itself
+-- (20270385000100: a booked item with a price becomes a bookable resource).
+select is((select kind::text || ' ' || coalesce(r.model, '-') from public.catalogue_item i
+             left join public.bookable_resource r on r.catalogue_item_id = i.id
+            where i.id = 'c1300000-0000-4000-8000-0000000000d2'),
+  'table exclusive', 'Without a usable link the item is booked on NexG itself...');
 select is((select count(*)::int from public.catalogue_setup_review
-            where item_id = 'c1300000-0000-4000-8000-0000000000d2' and kind = 'booking_kind'), 1,
-  '...and the shop is asked to link it.');
+            where item_id = 'c1300000-0000-4000-8000-0000000000d2' and kind = 'booking_kind'
+              and resolved_at is null), 0,
+  '...so the shop is not asked to link it.');
 
 set local role anon;
 select is((select booking_offering_id from public.catalogue_menu_public

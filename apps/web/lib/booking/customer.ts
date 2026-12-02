@@ -42,6 +42,9 @@ export interface MyBooking {
   merchant_id: string;
   merchant_name: string | null;
   can_cancel: boolean;
+  /** rpc_my_bookings (20270116000400): a priced booking held until it is paid. */
+  awaiting_payment?: boolean;
+  payment_due_by?: string | null;
 }
 
 export const BOOKING_STATUS_LABEL: Record<MyBooking['status'], string> = {
