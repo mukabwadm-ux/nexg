@@ -1,0 +1,70 @@
+# The booking engine and its PostgreSQL for a server that ALREADY runs nginx on
+# ports 80 and 443 (NexG's VPS does: /var/www/apps). Same services as
+# compose.yaml, without Caddy: the engine listens on 127.0.0.1:3003 only, and
+# the server's own nginx (nginx-booking.conf) terminates HTTPS in front of it.
+#
+#   cp .env.example .env      # fill in on the server; BOOKING_DOMAIN and
+#                             # ACME_EMAIL are not used by this file
+#   docker compose -f compose.nginx.yaml up -d
+#
+# The database has no published port and sits on a network with no route out.
+name: nexg-booking
+
+services:
+  booking-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: booking
+      POSTGRES_DB: booking
+      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD:?Set BOOKING_DB_PASSWORD in .env}
+    volumes:
+      - booking-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U booking -d booking']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  booking-engine:
+    # Built and published by .github/workflows/booking-engine-image.yml.
+    image: ${BOOKING_ENGINE_IMAGE:-ghcr.io/mukabwadm-ux/nexg-booking-engine}:${BOOKING_ENGINE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      booking-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      BOOKING_HOST: 0.0.0.0
+      BOOKING_PORT: '3003'
+      BOOKING_DATABASE_URL: postgres://booking:${BOOKING_DB_PASSWORD}@booking-db:5432/booking
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET in .env}
+      BOOKING_BRIDGE_SECRET: ${BOOKING_BRIDGE_SECRET:?Set BOOKING_BRIDGE_SECRET in .env}
+      # Optional: booking changes to NexG's API for businesses' webhooks.
+      NEXG_BOOKING_EVENTS_URL: ${NEXG_BOOKING_EVENTS_URL:-}
+    # Only this server can reach it; nginx proxies the public name to it.
+    ports:
+      - '127.0.0.1:3003:3003'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3003/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    networks: [internal, edge]
+
+volumes:
+  booking-db:
+
+networks:
+  # No route out: only the engine can reach the database.
+  internal:
+    internal: true
+  edge:
