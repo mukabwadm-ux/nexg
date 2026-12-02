@@ -1,6 +1,6 @@
 -- A rider who reports a problem at the pickup cancels the order there: the
 -- rider is freed, live operations get the report with the refund owed, and
--- nothing moves money (20270374000100).
+-- nothing moves money (20270380000100).
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -65,7 +65,7 @@ select v.id::uuid, v.ref, 'c2750000-0000-4000-8000-000000000011',
 insert into public.payment (reference, intent, order_id, city_id, amount_cents, currency, created_via,
   provider, provider_ref, is_test, state, paid_at)
 select 'NXP-' || v.ref, 'order', v.id::uuid, (select v::uuid from t where k = 'nbo'), 62500, 'KES',
-       'guest_checkout', 'paystack', v.ref, v.test, v.state, case when v.state = 'paid' then now() end
+       'guest_checkout', 'paystack', v.ref, v.test, v.state::public.payment_state, case when v.state = 'paid' then now() end
   from (values
     ('c2750000-0000-4000-8000-0000000000f3', 'PICKUP-275-C', false, 'pending'),
     ('c2750000-0000-4000-8000-0000000000f4', 'PICKUP-275-D', true, 'paid')) v (id, ref, test, state);

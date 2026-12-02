@@ -160,6 +160,6 @@ end;
 $$;
 
 comment on function public.rpc_rider_pickup_problem(uuid, text, text, text[]) is
-  'The assigned rider, before pickup, reports what stops collection: the order is cancelled, the rider freed and live operations get an incident with the refund owed (20270374000100).';
+  'The assigned rider, before pickup, reports what stops collection: the order is cancelled, the rider freed and live operations get an incident with the refund owed (20270380000100).';
 revoke execute on function public.rpc_rider_pickup_problem(uuid, text, text, text[]) from public, anon;
 grant execute on function public.rpc_rider_pickup_problem(uuid, text, text, text[]) to authenticated;
