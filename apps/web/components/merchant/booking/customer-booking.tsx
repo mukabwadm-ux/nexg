@@ -73,6 +73,7 @@ export function CustomerBooking({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [offeringId, setOfferingId] = useState(initialOfferingId ?? '');
+  const [ticketTypeId, setTicketTypeId] = useState('');
   const [specialist, setSpecialist] = useState<SpecialistBookingInput | null>(null);
   const [date, setDate] = useState(kenyaDate(new Date()));
   const [start, setStart] = useState('');
@@ -110,7 +111,15 @@ export function CustomerBooking({
         'FREIGHT',
         'SERVICE_JOB',
       ].includes(offering.model));
-  const estimate = useBookingQuote({ offering, start, end, quantity, apiBase: base, specialist });
+  const estimate = useBookingQuote({
+    offering,
+    start,
+    end,
+    quantity,
+    apiBase: base,
+    specialist,
+    ticketTypeId: ticketTypeId || undefined,
+  });
   const datedSession = offering?.model === 'SESSION_CAPACITY';
   const publishedSessionDates = [
     ...new Set(
@@ -274,6 +283,7 @@ export function CustomerBooking({
             ? { specialist: specialistBookingFromForm(offering.specialist, form) }
             : {}),
           quantity: quantityInputToMinor(quantity, offering?.quantityScale ?? 0),
+          ...(ticketTypeId ? { ticketTypeId } : {}),
           expectedTotalMinor: estimate.quote?.totalMinor,
           customer: {
             name: form.get('name'),
@@ -660,6 +670,7 @@ export function CustomerBooking({
                 value={offeringId}
                 onChange={(e) => {
                   if (e.target.value === offeringId) return;
+                  setTicketTypeId('');
                   setOfferingId(e.target.value);
                   setSpecialist(null);
                   setQuantity('1');
@@ -695,6 +706,24 @@ export function CustomerBooking({
                   {offering.eligibleResources?.map((resource) => (
                     <option key={resource.id} value={resource.id}>
                       {resource.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
+            {offering?.ticketTypes?.length ? (
+              <Field label="Ticket type">
+                <select
+                  className={inputClass}
+                  value={ticketTypeId}
+                  required
+                  onChange={(e) => setTicketTypeId(e.target.value)}
+                >
+                  <option value="">Choose a ticket</option>
+                  {offering.ticketTypes.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} · {money(t.priceMinor)}
+                      {t.maxPerBooking ? ` (up to ${t.maxPerBooking} per booking)` : ''}
                     </option>
                   ))}
                 </select>

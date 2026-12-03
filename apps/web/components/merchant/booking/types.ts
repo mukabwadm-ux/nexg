@@ -114,6 +114,22 @@ export interface BookingOffering {
   transportIncluded?: boolean;
   withDriver?: boolean;
   occurrences?: BookingOccurrence[];
+  /** Ticket types the customer chooses from (price each), when the business set any. */
+  ticketTypes?: Array<{
+    id: string;
+    name: string;
+    priceMinor: number;
+    description?: string;
+    maxPerBooking?: number;
+  }>;
+  /** A rental's terms: its deposit and what it covers. */
+  rentalTerms?: {
+    depositMinor?: number;
+    minimumUnits?: number;
+    includedDistanceKm?: number;
+    pickupNote?: string;
+    terms?: string;
+  };
   paymentPolicyId?: string;
   changePolicyId?: string;
   policyVersion?: number;
