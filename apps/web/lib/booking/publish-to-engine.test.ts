@@ -47,7 +47,7 @@ beforeEach(() => {
 
 describe('publishing a booked offering creates its engine offering (gap 7)', () => {
   it('reuses a staff resource and creates the offering', async () => {
-    mock.forward.mockImplementation(async (request: Request, parts: string[]) => {
+    mock.forward.mockImplementation(async (_request: Request, parts: string[]) => {
       if (parts[0] === 'workspace') return json({ resources: [{ id: 'staff-1', kind: 'staff' }] });
       if (parts[0] === 'offerings') return json({ id: 'off-1', version: 1 }, 201);
       return json({}, 404);

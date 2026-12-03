@@ -58,7 +58,7 @@ const cases: [string, string, string, Record<string, string>, string, string][] 
   ['TOUR_PACKAGE_V1', 'TOUR', 'city_cultural_tours', {}, 'fixed', '5000'],
 ];
 
-test('every booked editor type becomes an engine offering', async (t) => {
+test('every booked editor type, specialist workflows too, becomes an engine offering', async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'nexg-map-'));
   const payload = await createPayload({
     sqliteUrl: 'file:' + path.join(dir, 'test.db').split(String.fromCharCode(92)).join('/'),
@@ -107,4 +107,70 @@ test('every booked editor type becomes an engine offering', async (t) => {
       }
     });
   }
+  for (const [model, sub, fields, price] of specialists) {
+    await t.test(model, async () => {
+      const owner = {
+        businessId: `specialist-${model.toLowerCase()}`,
+        userId: 'owner',
+        role: 'owner',
+        expiresAt: Date.now() + 60000,
+      } as any;
+      await engine.configure(owner, { subcategoryId: sub, published: true }, randomUUID());
+      const item = {
+        name: `Test ${model}`,
+        description: 'A test offering.',
+        priceMode: price ? 'fixed' : 'quote',
+        price,
+        fields,
+      } as any;
+      const plan = M.specialistPlan(item, model);
+      assert.ok(plan, 'a specialist model has a plan');
+      const ids: Record<string, string> = {};
+      for (const need of plan!.needs) {
+        const made = (await engine.addResource(owner, need.input as any, randomUUID())) as any;
+        ids[need.role] = made.id;
+      }
+      const companion = plan!.companion
+        ? ((await engine.addOffering(owner, plan!.companion(ids) as any, randomUUID())) as any)
+        : undefined;
+      const offering = (await engine.addOffering(
+        owner,
+        M.engineOfferingInput(item, model, [], plan!.setup(ids, companion?.id)) as any,
+        randomUUID(),
+      )) as any;
+      assert.ok(offering.id);
+      const workspace = (await engine.workspace(owner)) as any;
+      const view = workspace.offerings.find((o: any) => o.id === offering.id);
+      assert.equal(view.executionMode, 'native_workflow', `${model} runs as a native workflow`);
+      if (model === 'TOUR') {
+        const departure = M.sessionOccurrenceInput(item, offering.version);
+        assert.ok(departure);
+        await addOccurrence(engine, owner, offering.id, departure, randomUUID());
+      }
+    });
+  }
 });
+
+/*
+ * Gap 8 (3 Dec 2026): the six specialist workflows get a typed setup from the editor's own fields, so they are
+ * native workflows the business can accept and run, not requests stuck at execution_adapter_required.
+ */
+const specialists: [string, string, Record<string, string>, string][] = [
+  // model, subcategory, fields, price
+  [
+    'TOUR',
+    'city_cultural_tours',
+    {
+      participant_limit: '12',
+      group_size_min: '2',
+      session_start: '2030-02-03T08:00',
+      duration_minutes: '240',
+    },
+    '5000',
+  ],
+  ['LINKED_WINDOWS', 'washing_dry_cleaning', { processing_minutes: '1440' }, '200'],
+  ['PRODUCTION_DUE', 'personalized_gifts', { preparation_minutes: '2880' }, '2500'],
+  ['ENTITLEMENT', 'gym', {}, '4000'],
+  ['SERVICE_JOB', 'electronics_repairs', { duration_minutes: '90' }, ''],
+  ['FREIGHT', 'parcel_package_delivery', {}, ''],
+];

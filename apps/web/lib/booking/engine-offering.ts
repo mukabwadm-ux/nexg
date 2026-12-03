@@ -94,18 +94,26 @@ export function engineOfferingInput(
   item: Offering,
   model: BookingModel,
   resourceIds: string[],
+  /** A specialist workflow's typed setup (specialistPlan), which makes it a native workflow. */
+  specialistSetup?: Record<string, unknown>,
 ): Record<string, unknown> {
   const request = REQUEST_MODELS.has(model);
   const quoting = item.priceMode === 'quote' || item.priceMode === 'enquiry';
   const priceMinor = kesMinor(item.price);
   const rental = model === 'ASSET_INTERVAL' || model === 'STORAGE';
-  const pricingBasis = request
-    ? 'indicative'
-    : rental
-      ? 'per_duration'
-      : item.priceMode === 'unit'
-        ? 'per_quantity'
-        : 'per_booking';
+  // A specialist workflow with a set price: a tour is priced per person, the rest per job.
+  const specialistPrice = Boolean(specialistSetup) && !quoting && priceMinor > 0;
+  const pricingBasis = specialistPrice
+    ? model === 'TOUR'
+      ? 'per_quantity'
+      : 'per_booking'
+    : request
+      ? 'indicative'
+      : rental
+        ? 'per_duration'
+        : item.priceMode === 'unit'
+          ? 'per_quantity'
+          : 'per_booking';
   const duration = num(item.fields.duration_minutes, model === 'SPACE_RESERVATION' ? 120 : 60);
   return {
     name: item.name.slice(0, 160),
@@ -118,7 +126,17 @@ export function engineOfferingInput(
     resourceIds,
     priceMinor: quoting ? 0 : priceMinor,
     currency: 'KES',
-    intakeMode: request || quoting ? 'request_quote' : 'instant_after_requirements',
+    intakeMode: specialistSetup
+      ? model === 'TOUR' && specialistPrice
+        ? 'instant_after_requirements'
+        : 'merchant_approval'
+      : request || quoting
+        ? 'request_quote'
+        : 'instant_after_requirements',
+    ...(specialistSetup ? { specialistSetup } : {}),
+    ...(specialistPrice && model === 'TOUR'
+      ? { capacityUnit: 'place', minimumBillableUnits: 1 }
+      : {}),
     bookingEnabled: true,
     pricingBasis,
     ...(rental ? { durationUnitMinutes: 60 * 24, minimumBillableUnits: 1 } : {}),
@@ -166,4 +184,203 @@ export function sessionOccurrenceInput(item: Offering, offeringVersion: number) 
     capacity: num(item.fields.participant_limit ?? item.fields.group_size_max, 20),
     published: true,
   };
+}
+
+/** A resource a specialist setup needs, by its role in the setup. */
+export interface SpecialistResourceNeed {
+  role: 'staff' | 'vehicle' | 'pool' | 'guide';
+  input: Record<string, unknown>;
+}
+
+const allDays = [0, 1, 2, 3, 4, 5, 6];
+const workDays = [1, 2, 3, 4, 5, 6];
+const schedule = (days = allDays) => ({ days, start: '08:00', end: '18:00' });
+const poolInput = (name: string, unit: string, scale: number, quantity: number) => ({
+  name: name.slice(0, 120),
+  kind: 'capacity_pool',
+  quantity,
+  capacityUnit: unit,
+  quantityScale: scale,
+  schedule: schedule(),
+});
+
+/**
+ * The typed setup for the six specialist workflows (gap 8, 3 Dec 2026), so an
+ * offering published from the editor is a native workflow, not a request the
+ * business cannot accept. Defaults follow the owner's decisions: laundry is
+ * collected, weighed and priced before work (assessment), service jobs start
+ * with a diagnosis, quotes are priced first. Returns the resources it needs by
+ * role, and the setup to send once their ids are known; null for other models.
+ */
+export function specialistPlan(
+  item: Offering,
+  model: BookingModel,
+): {
+  needs: SpecialistResourceNeed[];
+  /**
+   * An offering to create first, which the setup then covers: a membership's visit (its scope).
+   * Given the resource ids, it returns that offering's engine input.
+   */
+  companion?: (
+    ids: Partial<Record<SpecialistResourceNeed['role'], string>>,
+  ) => Record<string, unknown>;
+  setup: (
+    ids: Partial<Record<SpecialistResourceNeed['role'], string>>,
+    companionId?: string,
+  ) => Record<string, unknown>;
+} | null {
+  const base = { model, version: 1, supplierComponents: [] };
+  const places = num(item.fields.participant_limit ?? item.fields.group_size_max, 20);
+  switch (model) {
+    case 'TOUR':
+      return {
+        needs: [
+          {
+            role: 'guide',
+            input: { name: 'Guide', kind: 'staff', quantity: 1, schedule: schedule() },
+          },
+          { role: 'pool', input: poolInput(`${item.name} places`, 'place', 0, places) },
+        ],
+        setup: (ids) => ({
+          ...base,
+          mode: 'shared',
+          itinerary: (item.description || item.name).slice(0, 2000),
+          itineraryVersion: 1,
+          resourceIds: [ids.guide],
+          poolResourceId: ids.pool,
+          minimumParticipants: num(item.fields.group_size_min, 1),
+          maximumParticipants: places,
+        }),
+      };
+    case 'LINKED_WINDOWS': {
+      const minutes = num(item.fields.processing_minutes, 24 * 60);
+      return {
+        needs: [
+          {
+            role: 'staff',
+            input: {
+              name: 'Collection and return',
+              kind: 'staff',
+              quantity: 1,
+              schedule: schedule(workDays),
+            },
+          },
+          { role: 'pool', input: poolInput('Processing (kg)', 'kg', 0, 100) },
+        ],
+        setup: (ids) => ({
+          ...base,
+          promiseMode: 'ASSESSMENT_REQUIRED',
+          incomingMethod: 'MERCHANT_COLLECTION',
+          outgoingMethod: 'MERCHANT_RETURN',
+          incomingResourceIds: [ids.staff],
+          outgoingResourceIds: [ids.staff],
+          processingResourceId: ids.pool,
+          processingUnit: 'kg',
+          quantityScale: 0,
+          minimumProcessingMinutes: minutes,
+          maximumProcessingMinutes: minutes * 2,
+          calendarBasis: 'business_calendar',
+          workingDays: workDays,
+          opens: '08:00',
+          closes: '18:00',
+        }),
+      };
+    }
+    case 'PRODUCTION_DUE':
+      return {
+        needs: [{ role: 'pool', input: poolInput('Production (items)', 'item', 0, 20) }],
+        setup: (ids) => ({
+          ...base,
+          capacityPoolId: ids.pool,
+          capacityUnit: 'item',
+          quantityScale: 0,
+          preparationLeadMinutes: num(item.fields.preparation_minutes, 24 * 60),
+          cutoffLocalTime: '16:00',
+          workingDays: workDays,
+          approvalMode: 'not_required_for_fixed_specification',
+          handoffResourceIds: [],
+        }),
+      };
+    case 'ENTITLEMENT':
+      return {
+        needs: [
+          {
+            role: 'staff',
+            input: { name: 'Front desk', kind: 'staff', quantity: 1, schedule: schedule() },
+          },
+        ],
+        // A membership covers visits: members book a visit with no extra charge.
+        companion: (ids) =>
+          engineOfferingInput(
+            {
+              name: `${item.name} visit`.slice(0, 160),
+              description: `A visit included in ${item.name}.`,
+              priceMode: 'fixed',
+              price: '0',
+              fields: { duration_minutes: 60 },
+            },
+            'APPOINTMENT',
+            ids.staff ? [ids.staff] : [],
+          ),
+        setup: (_ids, companionId) => ({
+          ...base,
+          planId: 'plan-1',
+          planVersion: 1,
+          scopeOfferingIds: companionId ? [companionId] : [],
+          validity: { mode: 'relative_to_activation', duration: { value: 1, unit: 'month' } },
+          credits: [],
+          renewal: 'manual',
+          creditCancellation: 'restore_before_start',
+        }),
+      };
+    case 'FREIGHT':
+      return {
+        needs: [
+          {
+            role: 'vehicle',
+            input: { name: 'Vehicle', kind: 'vehicle', quantity: 1, schedule: schedule() },
+          },
+          { role: 'pool', input: poolInput('Cargo (kg)', 'kg', 0, 1000) },
+        ],
+        setup: (ids) => ({
+          ...base,
+          legs: [
+            {
+              id: 'leg-1',
+              origin: 'Nairobi',
+              destination: 'Destination',
+              resourceIds: [ids.vehicle],
+              dimensions: [{ resourceId: ids.pool, unit: 'kg', scale: 0 }],
+            },
+          ],
+          requiresDocuments: false,
+          requiresClearance: false,
+          finalMode: 'delivery',
+        }),
+      };
+    case 'SERVICE_JOB':
+      return {
+        needs: [
+          {
+            role: 'staff',
+            input: { name: 'Team', kind: 'staff', quantity: 1, schedule: schedule(workDays) },
+          },
+        ],
+        setup: (ids) => ({
+          ...base,
+          jobSchedulingMode: 'scheduled_intake',
+          assessmentMode: 'diagnosis_required',
+          resourceIds: [ids.staff],
+          durationMinutes: num(item.fields.duration_minutes, 60),
+          partsRequired: false,
+          partsEvidenceKind: 'authorized_manual_reference',
+          custodyMode: 'customer_retains',
+          custodyResourceIds: [],
+          // The customer keeps the goods; the engine still asks for a holding time, which is then unused.
+          custodyDurationMinutes: 60,
+        }),
+      };
+    default:
+      return null;
+  }
 }

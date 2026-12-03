@@ -15,6 +15,7 @@ import {
   engineResourceInput,
   resourceKindFor,
   sessionOccurrenceInput,
+  specialistPlan,
 } from '@/lib/booking/engine-offering';
 import { merchantBookingIdentity } from '@/lib/booking/identity';
 import { merchantBookingBootstrapIdentity } from '@/lib/booking/onboarding-bootstrap';
@@ -109,15 +110,47 @@ export async function linkOfferingToEngine(item: Offering): Promise<EngineLink> 
       }
     }
 
+    /* Gap 8: a specialist workflow (tour, laundry, made-to-order, membership, freight, service
+       job) gets its typed setup and the resources it names, so the business can accept and run it. */
+    let specialistSetup: Record<string, unknown> | undefined;
+    const plan = specialistPlan(item, schema.model);
+    if (plan) {
+      const ids: Record<string, string> = {};
+      for (const need of plan.needs) {
+        const reusable = need.role === 'staff' || need.role === 'vehicle' || need.role === 'guide';
+        const existing = reusable
+          ? (workspace.data.resources ?? []).find(
+              (r) => r.kind === need.input.kind && r.active !== false,
+            )
+          : undefined;
+        if (existing) ids[need.role] = existing.id;
+        else {
+          const made = await call<{ id?: string }>('POST', ['resources'], need.input);
+          if (!made.ok || !made.data?.id)
+            return { linked: false, reason: 'failed', message: made.data?.title };
+          ids[need.role] = made.data.id;
+        }
+      }
+      let companionId: string | undefined;
+      if (plan.companion) {
+        const companion = await call<{ id?: string }>('POST', ['offerings'], plan.companion(ids));
+        if (!companion.ok || !companion.data?.id)
+          return { linked: false, reason: 'failed', message: companion.data?.title };
+        companionId = companion.data.id;
+      }
+      specialistSetup = plan.setup(ids, companionId);
+    }
+
     const offering = await call<{ id?: string; version?: number }>(
       'POST',
       ['offerings'],
-      engineOfferingInput(item, schema.model, resourceIds),
+      engineOfferingInput(item, schema.model, resourceIds, specialistSetup),
     );
     if (!offering.ok || !offering.data?.id)
       return { linked: false, reason: 'failed', message: offering.data?.title };
 
-    if (schema.model === 'SESSION_CAPACITY') {
+    // A dated session, or a shared tour's departure, opens to book.
+    if (schema.model === 'SESSION_CAPACITY' || schema.model === 'TOUR') {
       const occurrence = sessionOccurrenceInput(item, offering.data.version ?? 1);
       if (occurrence)
         await call('POST', ['offerings', offering.data.id, 'occurrences'], occurrence);
