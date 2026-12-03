@@ -52,7 +52,7 @@ export function PaymentSummary({ booking }: { booking: BookingRecord }) {
       {booking.paymentState === 'awaiting_payment' &&
       ['held', 'pending'].includes(booking.status) ? (
         <p className="text-muted text-xs leading-relaxed">
-          Arrange payment with the merchant. Payment evidence and confirmation are separate steps.
+          Pay online through NexG to confirm it.
           {booking.status === 'held' ? ' The time is reserved only until the hold expires.' : ''}
         </p>
       ) : null}

@@ -28,6 +28,8 @@ import {
   SpecialistBookingFields,
   specialistBookingFromForm,
 } from './specialist-fields';
+import { PayInFull } from '@/components/pay/pay-in-full';
+
 import { SpecialistDetails } from './specialist-details';
 import { DriverLive } from './driver-live';
 import type { SpecialistBookingInput } from './types';
@@ -37,7 +39,29 @@ interface Catalogue {
   offerings: BookingOffering[];
 }
 
-export function CustomerBooking({ businessId }: { businessId: string }) {
+/**
+ * What the customer pays now, for the panel's label: the held amount, or once
+ * accepted the rest of the (final) price. The payment route asks the engine
+ * again and charges exactly what is due (lib/booking-payment.ts stepFor).
+ */
+function amountDueNow(booking: BookingRecord): number {
+  const pricing = booking.pricing;
+  if (booking.status === 'held') return pricing?.dueNowMinor ?? pricing?.totalDueMinor ?? 0;
+  const total = pricing?.finalMinor ?? pricing?.totalDueMinor ?? booking.priceMinor ?? 0;
+  return Math.max(0, total - (booking.paidMinor ?? 0));
+}
+
+export function CustomerBooking({
+  businessId,
+  signedIn = false,
+}: {
+  businessId: string;
+  /**
+   * A NexG sign-in on the website. Only a signed-in booking is saved to the
+   * customer's account, so only it can be paid online (gap 2, 3 Dec 2026).
+   */
+  signedIn?: boolean;
+}) {
   const base = `/api/public/booking/${encodeURIComponent(businessId)}`;
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [loading, setLoading] = useState(true);
@@ -355,17 +379,18 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
     }
   }
 
-  async function restoreBooking() {
-    if (!previousBooking) return;
+  async function restoreBooking(bookingId?: string, customerToken?: string) {
+    const target = bookingId && customerToken ? { bookingId, customerToken } : previousBooking;
+    if (!target) return;
     setBusy(true);
     setError(null);
     try {
       const booking = await bookingRequest<BookingRecord>(
-        `/bookings/${encodeURIComponent(previousBooking.bookingId)}`,
-        { headers: { 'x-booking-customer-token': previousBooking.customerToken } },
+        `/bookings/${encodeURIComponent(target.bookingId)}`,
+        { headers: { 'x-booking-customer-token': target.customerToken } },
         base,
       );
-      setRecord({ booking, customerToken: previousBooking.customerToken });
+      setRecord({ booking, customerToken: target.customerToken });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'This booking could not be retrieved.');
     } finally {
@@ -507,6 +532,35 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
               </button>
             ) : null}
             <PaymentSummary booking={record.booking} />
+            {record.booking.paymentState === 'awaiting_payment' &&
+            ['held', 'pending', 'accepted', 'in_progress', 'completed'].includes(
+              record.booking.status,
+            ) ? (
+              signedIn ? (
+                <PayInFull
+                  endpoint={`/api/customer/checkout/bookings/${encodeURIComponent(record.booking.id)}/payment`}
+                  amountCents={amountDueNow(record.booking)}
+                  extra={{ payInFull: true }}
+                  title="Pay to confirm"
+                  note={
+                    record.booking.status === 'held'
+                      ? 'Your time is held for a few minutes. Pay now to confirm it.'
+                      : undefined
+                  }
+                  onPaid={() => void restoreBooking(record.booking.id, record.customerToken)}
+                />
+              ) : (
+                <p className="text-muted text-sm leading-relaxed">
+                  <a
+                    className="text-gold-text font-bold underline"
+                    href={`/sign-in?next=${encodeURIComponent(`/book/${businessId}`)}`}
+                  >
+                    Sign in
+                  </a>{' '}
+                  to pay for bookings online.
+                </p>
+              )
+            ) : null}
             {record.booking.specialist ? (
               <SpecialistDetails
                 booking={record.booking}
@@ -855,11 +909,24 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
                 ? 'Your time is confirmed only after the booking requirements and availability checks pass.'
                 : 'The merchant will review your request before confirming the booking.'}
             </p>
+            {!signedIn && (estimate.quote?.dueNowMinor ?? 0) > 0 ? (
+              <p className="text-muted text-sm leading-relaxed">
+                This is paid online when you book.{' '}
+                <a
+                  className="text-gold-text font-bold underline"
+                  href={`/sign-in?next=${encodeURIComponent(`/book/${businessId}`)}`}
+                >
+                  Sign in to book and pay
+                </a>
+                .
+              </p>
+            ) : null}
             <button
               type="submit"
               className={`${primaryClass} w-full`}
               disabled={
                 busy ||
+                (!signedIn && (estimate.quote?.dueNowMinor ?? 0) > 0) ||
                 !offeringId ||
                 (!nativeSpecialist && !requestOnly && !start) ||
                 (nativeSpecialist && !specialist) ||
@@ -873,7 +940,7 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
                 : requestOnly || estimate.quote?.binding === false
                   ? 'Send request'
                   : (estimate.quote?.dueNowMinor ?? 0) > 0
-                    ? 'Reserve and arrange payment'
+                    ? 'Book and pay'
                     : offering?.intakeMode !== 'instant_after_requirements'
                       ? 'Request booking'
                       : 'Confirm booking'}

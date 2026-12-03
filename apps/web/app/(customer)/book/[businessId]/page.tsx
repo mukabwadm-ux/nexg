@@ -26,7 +26,8 @@ export default async function CustomerBookingPage({
   const useEngine =
     !searchParams?.resource && bookingEngineEnabledForMerchant(params.businessId, process.env);
   if (useEngine && process.env.NODE_ENV !== 'production') {
-    return <CustomerBooking businessId={params.businessId} />;
+    const { data } = await createClient().auth.getUser();
+    return <CustomerBooking businessId={params.businessId} signedIn={Boolean(data.user)} />;
   }
   if (!/^[0-9a-f-]{36}$/i.test(params.businessId)) notFound();
 
@@ -51,7 +52,7 @@ export default async function CustomerBookingPage({
 
   const resources = (rows ?? []) as unknown as PublicResource[];
   if (useEngine && !resourceError && rows && resources.length === 0) {
-    return <CustomerBooking businessId={merchant.id} />;
+    return <CustomerBooking businessId={merchant.id} signedIn={Boolean(auth.user)} />;
   }
   const user = auth.user && !auth.user.is_anonymous ? auth.user : null;
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;

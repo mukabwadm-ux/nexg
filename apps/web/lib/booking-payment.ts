@@ -215,6 +215,9 @@ function bookingTarget(rawId: string) {
         return begun.data as { reference: string; amount_cents: number };
       },
       metadata: { booking_id: row.id, step: 'booking' },
+      /* Back from Paystack's card page to the customer's bookings, where the
+         booking shows paid once Paystack's signed answer arrives. */
+      callbackUrl: (site) => `${site}/account?tab=bookings`,
       afterPaid: async () => {
         await settleBookings(supabase);
       },
