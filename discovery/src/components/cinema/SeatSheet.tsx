@@ -5,6 +5,7 @@ import {
   MAX_SEATS, dayName, endsAround, formatMoney, nairobiDay, seatIndex, seatList, seatTypeLabel, showtimeClock, strandedSeats, ticketSummary, toggleSeat,
   type CinemaConnector, type Film, type Seat, type Showing,
 } from '../../data/cinema/cinema';
+import { bookSeats } from '../../data/cinema/checkout';
 import { forgetTicketRequest, keepTicketRequest, readTicketRequests, type TicketRequest } from '../../data/cinema/ticketRequests';
 import { useModalDialog } from '../cart/useModalDialog';
 import { useProviderRead } from '../../hooks/useProviderRead';
@@ -68,9 +69,19 @@ export function SeatSheet({ merchant, film, showing, showings, connector, onSwit
     }));
     setKept(true); setSaved(true); setNotice(undefined);
   };
+  const [booking, setBooking] = useState(false);
+  // A connector that can hold seats books them: hold, then pay through NexG (gap 14).
+  const book = async () => {
+    if (!chosen.length || summary.total === undefined || booking) return;
+    setBooking(true); setNotice(undefined);
+    const here = window.location.pathname + window.location.search + window.location.hash;
+    const outcome = await bookSeats(showing, chosen, summary.total, here);
+    if (outcome.kind === 'failed') { setNotice(outcome.message); setBooking(false); return; }
+    window.location.assign(outcome.url);
+  };
   const remove = () => { onKept(forgetTicketRequest(merchant.id, showing.id)); setSelected([]); setKept(false); setSaved(false); };
 
-  const action = chosen.length === 0 ? 'Choose your seats' : `${kept ? 'Update' : 'Save'} request${summary.total !== undefined ? ` · ${formatMoney(summary.total, summary.currency)}` : ''}`;
+  const action = chosen.length === 0 ? 'Choose your seats' : connector.holds ? (booking ? 'Holding your seats…' : summary.total === undefined ? `${merchant.name} hasn’t priced these seats` : `Book and pay · ${formatMoney(summary.total, summary.currency)}`) : `${kept ? 'Update' : 'Save'} request${summary.total !== undefined ? ` · ${formatMoney(summary.total, summary.currency)}` : ''}`;
   return <dialog {...dialog.props} className="seat-sheet" aria-labelledby="seat-sheet-title">
     <div className="seat-sheet__frame">
       <span className="seat-sheet__handle" aria-hidden="true" />
@@ -111,8 +122,8 @@ export function SeatSheet({ merchant, film, showing, showings, connector, onSwit
             </> : <span>Tap the seats you want. Up to {MAX_SEATS}.</span>}
           </div>
           <div className="seat-sheet__actions">
-            {kept && <button type="button" className="seat-sheet__secondary" onClick={remove}>Remove request</button>}
-            <button type="button" className="seat-sheet__primary" disabled={!chosen.length} onClick={save}>{action}</button>
+            {kept && !connector.holds && <button type="button" className="seat-sheet__secondary" onClick={remove}>Remove request</button>}
+            <button type="button" className="seat-sheet__primary" disabled={!chosen.length || (connector.holds && (booking || summary.total === undefined))} onClick={connector.holds ? () => void book() : save}>{action}</button>
           </div>
         </>}
       </footer>

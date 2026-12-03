@@ -184,3 +184,30 @@ test('Movies has a discoverable route and an empty programme when showtimes are 
   assert.match(markup, /<h1 id="movies-title">Movies<\/h1>/);
   assert.match(markup, /No showtimes here yet/);
 });
+
+test('Discovery books seats through NexG: hold, keep for the payment, then Paystack (gap 14)', async () => {
+  const { bookSeats } = await import('../src/data/cinema/checkout');
+  const calls: { path: string; body?: unknown }[] = [];
+  const answers: Record<string, [number, unknown]> = {
+    '/api/customer/cinema/holds': [201, { holdId: 'h-1', state: 'held' }],
+    '/api/customer/cinema/holds/h-1/pay': [200, { holdId: 'h-1', state: 'paying' }],
+    '/api/customer/checkout/cinema/h-1/payment': [200, { status: 'pending', url: 'https://checkout.paystack.com/x' }],
+  };
+  const fake = (async (path: string, init: RequestInit) => {
+    calls.push({ path, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    const [status, body] = answers[path] ?? [404, { title: 'Not found' }];
+    return new Response(JSON.stringify(body), { status });
+  }) as unknown as typeof fetch;
+  const outcome = await bookSeats({ id: 's-1' }, ['D7', 'D8'], 1300, '/discover/film/1', fake);
+  assert.deepEqual(outcome, { kind: 'paying', url: 'https://checkout.paystack.com/x' });
+  assert.equal((calls[0]!.body as any).expectedTotalMinor, 130000, 'shillings are sent in cents');
+  assert.deepEqual((calls[0]!.body as any).seats, ['D7', 'D8']);
+  assert.deepEqual(calls[2]!.body, { method: 'card' });
+
+  const signedOut = (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch;
+  assert.deepEqual(await bookSeats({ id: 's-1' }, ['D7'], 650, '/discover/film/1', signedOut), {
+    kind: 'sign_in', url: '/sign-in?next=%2Fdiscover%2Ffilm%2F1',
+  });
+  const taken = (async () => new Response(JSON.stringify({ title: 'D7 was just taken.' }), { status: 409 })) as unknown as typeof fetch;
+  assert.deepEqual(await bookSeats({ id: 's-1' }, ['D7'], 650, '/x', taken), { kind: 'failed', message: 'D7 was just taken.' });
+});
