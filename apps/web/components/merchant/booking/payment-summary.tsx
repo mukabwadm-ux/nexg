@@ -39,6 +39,12 @@ export function PaymentSummary({ booking }: { booking: BookingRecord }) {
             <dd>{money(dueNow)}</dd>
           </div>
         ) : null}
+        {booking.pricing?.securityDepositMinor ? (
+          <div className="flex justify-between gap-3">
+            <dt>Deposit, refunded on return</dt>
+            <dd>{money(booking.pricing.securityDepositMinor)}</dd>
+          </div>
+        ) : null}
         <div className="flex justify-between gap-3">
           <dt>Outstanding balance</dt>
           <dd>{money(Math.max(0, total - paid))}</dd>

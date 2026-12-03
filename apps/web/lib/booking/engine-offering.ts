@@ -159,6 +159,16 @@ export function engineOfferingInput(
           },
         }
       : {}),
+    // A rental's deposit from the editor (deposit_kes): paid with the rental, owed back on return (gap 11).
+    ...(rental && kesMinor(String(item.fields.deposit_kes ?? '')) > 0
+      ? {
+          rentalTerms: {
+            depositMinor: kesMinor(String(item.fields.deposit_kes)),
+            terms:
+              'The deposit is paid with the rental and refunded on return, less any agreed deductions.',
+          },
+        }
+      : {}),
     ...(model === 'FIELD_VISIT' || model === 'TRANSFER'
       ? { serviceArea: { areas: ['Nairobi'] }, travelMinutes: num(item.fields.travel_minutes, 30) }
       : {}),

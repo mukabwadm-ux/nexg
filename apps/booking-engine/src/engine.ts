@@ -2372,6 +2372,18 @@ export class BookingEngine {
         (!requestOnly || paidTour) &&
         !pricing.indicative &&
         pricing.totalDueMinor > 0;
+      // A rental's deposit is paid with it and owed back on return (owner, 11 Nov 2026: per day + deposit, at
+      // booking, deposit back on return). Only a deposit the business set in its rental terms.
+      const deposit = n.rentalTerms?.depositMinor;
+      if (
+        prepaid &&
+        (n.model === 'ASSET_INTERVAL' || n.model === 'STORAGE') &&
+        Number.isSafeInteger(deposit) &&
+        deposit > 0
+      ) {
+        pricing.securityDepositMinor = deposit;
+        pricing.totalDueMinor += deposit;
+      }
       if (prepaid) {
         pricing.dueNowMinor = pricing.totalDueMinor;
         pricing.balanceMinor = 0;
@@ -3291,6 +3303,14 @@ export class BookingEngine {
                 workState: 'completed',
                 releasedAt: new Date(this.clock()).toISOString(),
                 completionEvidence: evidence,
+                // A rental's deposit paid through NexG is owed back once it is returned (owner, 11 Nov 2026:
+                // "deposit back on return"). Finance refunds it; the business can record deductions first.
+                ...(n.pricing?.securityDepositMinor > 0 && (n.paidMinor ?? 0) > 0
+                  ? {
+                      pricing: { ...n.pricing, refundDueMinor: n.pricing.securityDepositMinor },
+                      depositReturnDue: true,
+                    }
+                  : {}),
                 version: n.version + 1,
               },
             },

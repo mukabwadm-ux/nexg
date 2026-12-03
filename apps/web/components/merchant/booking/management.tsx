@@ -6,6 +6,8 @@ import { buttonClass, Field, inputClass, primaryClass } from './panel';
 import { formatTicketTypes, parseTicketTypes } from './ticket-types';
 import type { BookingOccurrence, BookingOffering, BookingResource } from './types';
 
+/** Rentals take a deposit with the rental, refunded on return (gap 11). */
+const RENTED = new Set(['ASSET_INTERVAL', 'STORAGE']);
 /** Models whose offerings can have ticket types (the engine's TICKET_MODELS). */
 const TICKETED = new Set(['SESSION_CAPACITY', 'TOUR', 'SPACE_RESERVATION', 'APPOINTMENT']);
 
@@ -34,6 +36,10 @@ export function ManageItemForm({
   const ticketed = !!offering && TICKETED.has(offering.model);
   const [tickets, setTickets] = useState(formatTicketTypes(offering?.ticketTypes));
   const [ticketError, setTicketError] = useState<string | null>(null);
+  const rented = !!offering && RENTED.has(offering.model);
+  const [deposit, setDeposit] = useState(
+    offering?.rentalTerms?.depositMinor ? String(offering.rentalTerms.depositMinor / 100) : '',
+  );
   return (
     <form
       className="space-y-4"
@@ -54,6 +60,20 @@ export function ManageItemForm({
           active,
           expectedVersion: item.version ?? 1,
           ...(ticketed ? { ticketTypes } : {}),
+          ...(rented
+            ? {
+                rentalTerms:
+                  Number(deposit) > 0
+                    ? {
+                        ...offering?.rentalTerms,
+                        depositMinor: Math.round(Number(deposit) * 100),
+                        terms:
+                          offering?.rentalTerms?.terms ??
+                          'The deposit is paid with the rental and refunded on return, less any agreed deductions.',
+                      }
+                    : null,
+              }
+            : {}),
         });
       }}
     >
@@ -75,6 +95,20 @@ export function ManageItemForm({
         />
         Available for new bookings
       </label>
+      {rented ? (
+        <Field label="Deposit in KES (optional)">
+          <input
+            className={inputClass}
+            inputMode="numeric"
+            value={deposit}
+            onChange={(e) => setDeposit(e.target.value.replace(/[^\d.]/g, ''))}
+            placeholder="e.g. 20000"
+          />
+          <span className="text-muted mt-1 block text-xs">
+            Paid with the rental through NexG and refunded when it is returned.
+          </span>
+        </Field>
+      ) : null}
       {ticketed ? (
         <Field label="Ticket types (optional)">
           <textarea

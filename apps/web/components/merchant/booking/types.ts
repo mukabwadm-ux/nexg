@@ -242,6 +242,8 @@ export interface BookingQuote {
   quoteRange?: { minMinor: number; maxMinor: number; note?: string };
   finalMinor?: number;
   refundDueMinor?: number;
+  /** A rental's deposit, paid with it and refunded on return (gap 11). */
+  securityDepositMinor?: number;
 }
 
 export interface BookingOccurrence {
