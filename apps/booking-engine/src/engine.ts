@@ -969,11 +969,11 @@ export class BookingEngine {
         'invalid_price',
       );
     const details = normalizePublicDetails(input.model, input as Doc);
-    // Owner, 25 Nov 2026: a quote is reserved against a range, so a quote offering needs one ("range required").
+    // A quote offering has a price range, shown to customers as a guide (owner, 2 Dec 2026: price first, then pay).
     if (input.model === 'REQUEST_QUOTE' && !details.quoteRange)
       throw new BookingError(
         422,
-        'Set the lowest and highest expected price. Customers reserve with half of the highest.',
+        'Set the lowest and highest expected price. Customers see it as a guide and pay your final price.',
         'quote_range_required',
       );
     const locationId = location(identity, input.locationId);

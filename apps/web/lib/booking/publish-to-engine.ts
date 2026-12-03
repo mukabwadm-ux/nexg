@@ -1,0 +1,129 @@
+import 'server-only';
+
+import { randomUUID } from 'node:crypto';
+
+import type { Offering } from '@/components/merchant/offerings/model';
+import { isBookedSchema } from '@/components/merchant/offerings/model';
+import { schemas } from '@/components/merchant/offerings/schemas';
+import {
+  bookingEngineEnabledForMerchant,
+  bootstrapMerchantBooking,
+  forwardBookingRequest,
+} from '@/lib/booking/bridge';
+import {
+  engineOfferingInput,
+  engineResourceInput,
+  resourceKindFor,
+  sessionOccurrenceInput,
+} from '@/lib/booking/engine-offering';
+import { merchantBookingIdentity } from '@/lib/booking/identity';
+import { merchantBookingBootstrapIdentity } from '@/lib/booking/onboarding-bootstrap';
+
+/**
+ * Publishing a booked offering in the offerings editor creates its booking
+ * engine offering (gap 7, 3 Dec 2026): the business no longer links it by
+ * hand. Only for a booked type (isBookedSchema), only where the engine is on
+ * for the business, and only once (an item already linked keeps its link).
+ *
+ * It reuses the business's first active engine resource of the right kind, or
+ * adds one, creates the offering and, for a dated session, publishes it. It
+ * never throws: the answer says what happened, so publishing the item itself
+ * is never undone by the engine.
+ */
+export type EngineLink =
+  | { linked: true; offeringId: string }
+  | {
+      linked: false;
+      reason: 'not_booked' | 'engine_off' | 'not_allowed' | 'failed';
+      message?: string;
+    };
+
+const ORIGIN = 'https://www.nexgapp.com';
+
+interface Problem {
+  title?: string;
+  type?: string;
+}
+
+export async function linkOfferingToEngine(item: Offering): Promise<EngineLink> {
+  if (!isBookedSchema(item.schemaId)) return { linked: false, reason: 'not_booked' };
+  if (item.bookingOfferingId) return { linked: true, offeringId: item.bookingOfferingId };
+  const schema = schemas[item.schemaId];
+  if (!schema) return { linked: false, reason: 'not_booked' };
+  try {
+    const identity = await merchantBookingIdentity();
+    if (!identity) return { linked: false, reason: 'not_allowed' };
+    if (!bookingEngineEnabledForMerchant(identity.businessId, process.env))
+      return { linked: false, reason: 'engine_off' };
+
+    const call = async <T>(method: string, parts: string[], body?: unknown) => {
+      const response = await forwardBookingRequest(
+        new Request(`${ORIGIN}/api/merchant/booking/${parts.join('/')}`, {
+          method,
+          headers: {
+            origin: ORIGIN,
+            accept: 'application/json',
+            ...(body === undefined
+              ? {}
+              : { 'content-type': 'application/json', 'idempotency-key': randomUUID() }),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+        parts,
+        identity,
+        'merchant',
+      );
+      const data = (await response.json().catch(() => null)) as T & Problem;
+      return { ok: response.ok, data };
+    };
+
+    // A workspace not started yet is started from the business's approved application.
+    let workspace = await call<{ resources?: { id: string; kind: string; active?: boolean }[] }>(
+      'GET',
+      ['workspace'],
+    );
+    if (!workspace.ok && workspace.data?.type?.endsWith('initialization_required')) {
+      const owner = await merchantBookingBootstrapIdentity(identity);
+      if (!owner) return { linked: false, reason: 'not_allowed' };
+      await bootstrapMerchantBooking(owner);
+      workspace = await call('GET', ['workspace']);
+    }
+    if (!workspace.ok) return { linked: false, reason: 'failed', message: workspace.data?.title };
+
+    const kind = resourceKindFor(schema.model);
+    const resourceIds: string[] = [];
+    if (kind) {
+      const existing = (workspace.data.resources ?? []).find(
+        (r) => r.kind === kind && r.active !== false && kind !== 'capacity_pool',
+      );
+      if (existing) resourceIds.push(existing.id);
+      else {
+        const made = await call<{ id?: string }>(
+          'POST',
+          ['resources'],
+          engineResourceInput(item, kind),
+        );
+        if (!made.ok || !made.data?.id)
+          return { linked: false, reason: 'failed', message: made.data?.title };
+        resourceIds.push(made.data.id);
+      }
+    }
+
+    const offering = await call<{ id?: string; version?: number }>(
+      'POST',
+      ['offerings'],
+      engineOfferingInput(item, schema.model, resourceIds),
+    );
+    if (!offering.ok || !offering.data?.id)
+      return { linked: false, reason: 'failed', message: offering.data?.title };
+
+    if (schema.model === 'SESSION_CAPACITY') {
+      const occurrence = sessionOccurrenceInput(item, offering.data.version ?? 1);
+      if (occurrence)
+        await call('POST', ['offerings', offering.data.id, 'occurrences'], occurrence);
+    }
+    return { linked: true, offeringId: offering.data.id };
+  } catch {
+    return { linked: false, reason: 'failed' };
+  }
+}
