@@ -11,6 +11,7 @@ interface Offering {
   priceMode: 'fixed' | 'unit' | 'quote' | 'enquiry';
   price: string;
   fields: Record<string, string | number>;
+  schemaId?: string;
 }
 
 /**
@@ -60,6 +61,13 @@ export function resourceKindFor(model: BookingModel): EngineResourceKind | null 
   }
 }
 
+/** Every resource kind an offering reserves together: a transfer needs a vehicle and a driver (gap 12). */
+export function resourceKindsFor(model: BookingModel): EngineResourceKind[] {
+  if (model === 'TRANSFER') return ['vehicle', 'staff'];
+  const kind = resourceKindFor(model);
+  return kind ? [kind] : [];
+}
+
 const num = (value: string | number | undefined, fallback: number) => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
@@ -76,7 +84,7 @@ export function engineResourceInput(item: Offering, kind: EngineResourceKind) {
     20,
   );
   const named: Record<EngineResourceKind, string> = {
-    staff: 'Team',
+    staff: item.schemaId === 'TRANSFER_ROUTE_V1' ? 'Drivers' : 'Team',
     space: 'Space',
     vehicle: 'Vehicle',
     capacity_pool: `${item.name} places`.slice(0, 120),
@@ -98,7 +106,9 @@ export function engineOfferingInput(
   specialistSetup?: Record<string, unknown>,
 ): Record<string, unknown> {
   const request = REQUEST_MODELS.has(model);
-  const quoting = item.priceMode === 'quote' || item.priceMode === 'enquiry';
+  // An airport transfer is quoted per trip (owner, 2 Dec 2026; gap 12): the listed price is only a guide.
+  const quoting =
+    item.priceMode === 'quote' || item.priceMode === 'enquiry' || model === 'TRANSFER';
   const priceMinor = kesMinor(item.price);
   const rental = model === 'ASSET_INTERVAL' || model === 'STORAGE';
   // A specialist workflow with a set price: a tour is priced per person, the rest per job.

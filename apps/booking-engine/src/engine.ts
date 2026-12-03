@@ -2390,7 +2390,11 @@ export class BookingEngine {
       }
       // A customer asks for a quote for nothing; the business prices it, then the customer pays the final price in
       // full through NexG (owner, 2 Dec 2026). `quoteReserve` marks such a request; it is never held.
-      const quoteReserve = publicOnly && n.model === 'REQUEST_QUOTE' && !externalPrice;
+      // An airport transfer the business quotes per trip goes the same way (owner, 2 Dec 2026; gap 12).
+      const quoteReserve =
+        publicOnly &&
+        (n.model === 'REQUEST_QUOTE' || (n.model === 'TRANSFER' && n.intakeMode === 'request_quote')) &&
+        !externalPrice;
       if (quoteReserve)
         Object.assign(
           pricing,
@@ -2721,6 +2725,12 @@ export class BookingEngine {
         doc: await this.own('booking-requests', id, identity, req),
       };
     }
+  }
+  /** One booking as the business sees it, with its driver's position (gap 12, 3 Dec 2026). */
+  async merchantBooking(identity: Identity, id: string) {
+    const { doc } = await this.locateBooking(identity, id, this.request(identity));
+    const positions = await this.driverPositions(identity, [doc]);
+    return this.withPosition(this.bookingView(doc, 'merchant'), positions.get(String(doc.publicId)));
   }
   async customerBooking(identity: Identity, id: string, token: string | undefined) {
     const { doc } = await this.locateBooking(identity, id, this.request(identity));
@@ -3367,7 +3377,9 @@ export class BookingEngine {
         // A reserved quote is accepted with the business's final price: the balance is the final price less what was
         // paid, and a final price below what was paid is owed back (owner, 25 Nov 2026).
         const quoted =
-          action === 'accept' && (n.quoteRange || n.priceFirstQuote) && n.model === 'REQUEST_QUOTE';
+          action === 'accept' &&
+          (n.quoteRange || n.priceFirstQuote) &&
+          (n.model === 'REQUEST_QUOTE' || n.priceFirstQuote);
         const finalMinor = quoted
           ? integer(input.finalPriceMinor, 'Final price', 0, 1e11)
           : undefined;

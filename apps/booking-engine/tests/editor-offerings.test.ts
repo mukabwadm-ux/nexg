@@ -88,9 +88,8 @@ test('every booked editor type, specialist workflows too, becomes an engine offe
         fields,
         resources: [],
       } as any;
-      const kind = M.resourceKindFor(model);
       const ids: string[] = [];
-      if (kind) {
+      for (const kind of M.resourceKindsFor(model)) {
         const r = await engine.addResource(owner, M.engineResourceInput(item, kind), randomUUID());
         ids.push((r as any).id);
       }

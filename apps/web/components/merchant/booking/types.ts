@@ -158,6 +158,8 @@ export interface BookingRecord {
   quantityScale?: number;
   reservationFee?: ReservationFee;
   paymentState?: string;
+  /** Asked for nothing; the business prices it, then the customer pays in full (quotes, transfers). */
+  priceFirstQuote?: boolean;
   acceptedReservationFee?: Partial<ReservationFee>;
   acceptedPolicies?: { paymentPolicyId?: string; changePolicyId?: string; version?: number };
   paidMinor?: number;
@@ -202,7 +204,7 @@ export interface BookingRecord {
   };
   /** Why it was cancelled, as the business wrote it. */
   cancelReason?: string;
-  /** Who is coming, as the business set it through the API: never a phone number. */
+  /** Who is coming, as the business set it (calendar or API): never a phone number. */
   driver?: {
     firstName: string;
     vehicle: string;

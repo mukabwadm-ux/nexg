@@ -13,7 +13,7 @@ import {
 import {
   engineOfferingInput,
   engineResourceInput,
-  resourceKindFor,
+  resourceKindsFor,
   sessionOccurrenceInput,
   specialistPlan,
 } from '@/lib/booking/engine-offering';
@@ -91,9 +91,8 @@ export async function linkOfferingToEngine(item: Offering): Promise<EngineLink> 
     }
     if (!workspace.ok) return { linked: false, reason: 'failed', message: workspace.data?.title };
 
-    const kind = resourceKindFor(schema.model);
     const resourceIds: string[] = [];
-    if (kind) {
+    for (const kind of resourceKindsFor(schema.model)) {
       const existing = (workspace.data.resources ?? []).find(
         (r) => r.kind === kind && r.active !== false && kind !== 'capacity_pool',
       );

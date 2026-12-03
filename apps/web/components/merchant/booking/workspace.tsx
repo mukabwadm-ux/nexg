@@ -1106,8 +1106,13 @@ export function MerchantBookingWorkspace({
             apiBase={apiBase}
             disabled={disabled}
             error={error}
-            onMutation={(action, body, message) =>
-              mutate(`/bookings/${encodeURIComponent(selected.id)}/${action}`, body, message)
+            onMutation={(action, body, message, method) =>
+              mutate(
+                `/bookings/${encodeURIComponent(selected.id)}/${action}`,
+                body,
+                message,
+                method,
+              )
             }
           />
         ) : null}
