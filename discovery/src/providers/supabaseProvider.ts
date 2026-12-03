@@ -28,7 +28,7 @@ import { SUPABASE_PROVIDER_VERSION, supabaseCapabilities, supabaseSettings } fro
 const MERCHANT_COLUMNS = 'id,trading_name,category_key,subcategory,branch_address,branch_latitude,branch_longitude,accepting_orders,busy_mode_until,closed_today,opens_today,closes_today,featured,closed_early_at,cover_photo_path';
 /** Recommended, as on the platform: featured merchants first, then by name. Supabase has no ratings. */
 const MERCHANT_ORDER = 'featured.desc.nullslast,trading_name.asc,id.asc';
-const ITEM_COLUMNS = 'id,merchant_id,section_id,name,description,price_kes,sort,photo_path';
+const ITEM_COLUMNS = 'id,merchant_id,section_id,name,description,price_kes,sort,photo_path,kind,booking_offering_id';
 /** A store's promotion banner (promotion_banner_v). */
 const PROMOTION_COLUMNS = 'promotion_id,creative_id,name,kind,value,item_name,ends_at,media_kind';
 /** The website's route that serves a banner's picture or video (apps/web/app/api/promo-media). */
@@ -162,7 +162,9 @@ function itemRow(value: unknown): SupabaseItemRow {
   const row = fields(value);
   return { id: uuid(row.id), merchant_id: uuid(row.merchant_id), section_id: row.section_id === null || row.section_id === undefined ? null : uuid(row.section_id),
     name: required(row.name), description: text(row.description), price_kes: finite(row.price_kes), sort: finite(row.sort),
-    photo_path: text(row.photo_path) ?? null };
+    photo_path: text(row.photo_path) ?? null, kind: text(row.kind) ?? null,
+    // The booking engine offering this item opens (catalogue_item.booking_offering_id), when the business linked one.
+    booking_offering_id: typeof row.booking_offering_id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(row.booking_offering_id) ? row.booking_offering_id : null };
 }
 interface SectionRow { id: string; merchant_id: string; name: string; sort: number }
 function sectionRow(value: unknown): SectionRow {

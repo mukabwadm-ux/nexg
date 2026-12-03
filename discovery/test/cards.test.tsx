@@ -128,11 +128,11 @@ test('expanded states ask kind-specific questions and say plainly that nothing i
   assert.doesNotMatch(render('service'), /At my place/);
 });
 
-test('wording is production wording: purchases go to the NexG cart, quotes go to NexG, other requests stay on this device', () => {
+test('wording is production wording: purchases go to the NexG cart, requests go to NexG, which confirms the price with the business', () => {
   for (const kind of kinds) {
     for (const text of Object.values(kindPresentation[kind])) assert.doesNotMatch(text, /demo|sample/i, kind);
     assert.match(kindPresentation[kind].pending,
-      kind === 'product' || kind === 'dish' ? /cart|checkout/i : kind === 'task' ? /NexG confirms the price/ : /this device/, kind);
+      kind === 'product' || kind === 'dish' ? /cart|checkout/i : /confirms the price/, kind);
   }
   assert.equal(transferCardAction, 'Select');
 });
@@ -196,4 +196,19 @@ test('the generic storefront: one hero with confirmed facts, then the store’s 
   assert.match(transfer, /placeholder="e.g. JKIA, Wilson Airport or an address"/);
   assert.match(transfer, /Select<svg/);
   assert.doesNotMatch(transfer, /Check dates/);
+});
+
+test('an item linked to a booking engine offering shows Book and opens that offering, in any store', async () => {
+  const { bookHref } = await import('../src/data/bookable');
+  const noop = () => {};
+  const linked: CatalogItem = { ...item(), bookingOfferingId: 'off-table-4', itemKind: 'table' };
+  // A restaurant's table among its dishes: Book, not Add to cart (owner, 2 Dec 2026).
+  const card = renderToStaticMarkup(<OfferingCard item={linked} kind="dish" saved={false} onSave={noop} onOpen={noop} onAdd={noop} />);
+  assert.match(card, />Book<svg/);
+  assert.doesNotMatch(card, /to cart"/);
+  const sheet = renderToStaticMarkup(<OfferingSheet merchant={merchant} item={linked} kind="dish" saved={false} onSave={noop} onClose={noop} onList={() => 'added'} />);
+  assert.match(sheet, /<span class="item-sheet__label">Book<\/span>/);
+  assert.match(sheet, /Pick a time, then pay to confirm it\./);
+  assert.equal(bookHref('merchant-control', 'off-table-4', 'item-control'), '/book/merchant-control?offering=off-table-4&item=item-control');
+  assert.equal(bookHref('merchant-control'), '/book/merchant-control');
 });

@@ -54,8 +54,14 @@ function amountDueNow(booking: BookingRecord): number {
 export function CustomerBooking({
   businessId,
   signedIn = false,
+  initialOfferingId,
+  catalogueItemId,
 }: {
   businessId: string;
+  /** The offering to open with: a Discovery item's linked engine offering (gap 5). */
+  initialOfferingId?: string;
+  /** The catalogue item the customer came from, saved with the booking. */
+  catalogueItemId?: string;
   /**
    * A NexG sign-in on the website. Only a signed-in booking is saved to the
    * customer's account, so only it can be paid online (gap 2, 3 Dec 2026).
@@ -66,7 +72,7 @@ export function CustomerBooking({
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [offeringId, setOfferingId] = useState('');
+  const [offeringId, setOfferingId] = useState(initialOfferingId ?? '');
   const [specialist, setSpecialist] = useState<SpecialistBookingInput | null>(null);
   const [date, setDate] = useState(kenyaDate(new Date()));
   const [start, setStart] = useState('');
@@ -255,7 +261,9 @@ export function CustomerBooking({
       if (!form.get('email') && !form.get('phone'))
         throw new Error('Add an email address or phone number so the merchant can contact you.');
       const result = await command<{ booking: BookingRecord; customerToken: string }>(
-        '/bookings',
+        catalogueItemId
+          ? `/bookings?catalogueItemId=${encodeURIComponent(catalogueItemId)}`
+          : '/bookings',
         {
           offeringId,
           ...(occurrenceId ? { occurrenceId } : {}),

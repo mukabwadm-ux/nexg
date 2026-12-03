@@ -30,7 +30,11 @@ export interface MerchantRow {
 }
 export interface ItemRow { id: string; merchant_id: string; name: string; description: string | null; price_kes: number | null; sort: number | null;
   /** Storage path of the item's photo in catalogue-images, when it has one. */
-  photo_path?: string | null }
+  photo_path?: string | null;
+  /** What the item is (catalogue_item_kind): buy, appointment, ticket, rental, trip, request… */
+  kind?: string | null;
+  /** The booking engine offering this item opens, when the business linked one. */
+  booking_offering_id?: string | null }
 
 /**
  * A merchant's own photos. The banner is stored as a public https URL; an item photo is a private
@@ -187,7 +191,9 @@ export class CatalogBridge {
           return { id: item.id, merchantId: row.id, merchantName: row.trading_name, name: item.name,
             ...(item.description?.trim() ? { description: item.description } : {}),
             ...(item.price_kes !== null && Number.isInteger(item.price_kes) && item.price_kes > 0 ? { price: item.price_kes, currency: 'KES' } : {}),
-            ...(image ? { image } : {}) };
+            ...(image ? { image } : {}),
+            ...(item.booking_offering_id ? { bookingOfferingId: item.booking_offering_id } : {}),
+            ...(item.kind && item.kind !== 'buy' ? { itemKind: item.kind } : {}) };
         }),
       };
       return { merchant, row: map };
