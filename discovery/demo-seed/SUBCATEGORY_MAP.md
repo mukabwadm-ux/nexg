@@ -174,7 +174,7 @@ Journey is the default from the configuration. Action: buy, book or request.
 | Meditation | `wellness` / `meditation` | — | 0 | 0 | APPOINTMENT | book |
 | Stress Management | `wellness` / `stress_management` | `health_coaching`, `health_mental-health-therapy`, `health_therapy` | 15 | 260 | APPOINTMENT | book |
 | Sleep Wellness | `wellness` / `sleep_wellness` | — | 0 | 0 | APPOINTMENT | book |
-| Wellness Retreats | `wellness` / `wellness_retreats` | — | 0 | 0 | TOUR | book |
+| Wellness Retreats | `wellness` / `wellness_retreats` | — | 0 | 0 | TICKET | book |
 | Fitness Equipment | `wellness` / `fitness_equipment` | — | 0 | 0 | PURCHASE | buy |
 | Protein Products | `wellness` / `protein_products` | — | 0 | 0 | PURCHASE | buy |
 | Wellness Accessories | `wellness` / `wellness_accessories` | — | 0 | 0 | PURCHASE | buy |
@@ -246,7 +246,7 @@ Journey is the default from the configuration. Action: buy, book or request.
 | Shoes & Footwear | `fashion_apparel` / `shoes` | `fashion-apparel_shoes` | 5 | 150 | PURCHASE | buy |
 | Bags & Accessories | `fashion_apparel` / `bags` | `fashion-apparel_accessories`, `fashion-apparel_bags` | 10 | 300 | PURCHASE | buy |
 | Watches & Jewellery | `fashion_apparel` / `watches` | `fashion-apparel_watches` | 5 | 150 | PURCHASE | buy |
-| Tailoring & Alterations | `fashion_apparel` / `tailoring_alterations` | — | 0 | 0 | SERVICE | request |
+| Tailoring & Alterations | `fashion_apparel` / `tailoring_alterations` | — | 0 | 0 | PURCHASE | buy |
 
 ## Green & Groceries
 
@@ -287,7 +287,7 @@ Journey is the default from the configuration. Action: buy, book or request.
 | Veterinary Products & Medicines | `pets` / `veterinary_products` | — | 0 | 0 | RESTRICTED_PURCHASE | buy |
 | Vet Clinics | `pets` / `vet_clinics` | — | 0 | 0 | APPOINTMENT | book |
 | Pet Grooming | `pets` / `pet_grooming` | — | 0 | 0 | APPOINTMENT | book |
-| Pet Boarding & Daycare | `pets` / `pet_boarding_daycare` | — | 0 | 0 | REQUEST | request |
+| Pet Boarding & Daycare | `pets` / `pet_boarding_daycare` | — | 0 | 0 | SERVICE | request |
 | Pet Training | `pets` / `pet_training` | — | 0 | 0 | APPOINTMENT | book |
 | Pet Sitting & Walking | `pets` / `pet_sitting_walking` | — | 0 | 0 | SERVICE | request |
 

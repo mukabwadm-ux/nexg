@@ -48,13 +48,21 @@ for (const old of oldVariants) {
   const now = listed.get(old.subcategoryId);
   /* The previous file is the source of the old variants; the master list decides everything a listed
      one carries now (on a re-run every listed variant comes through here). */
-  const { extraQuestionIds: _previous, ...kept } = old;
+  const { extraQuestionIds: _previous, vocabulary: _wording, ...kept } = old;
   variants.push(
     now
       ? {
           ...kept,
           name: now.name,
           baseSubcategoryId: now.base,
+          /* A variant moved to another base takes that base's description, unless the master list
+             gives its own (gap 15, 3 Dec 2026). */
+          specialtyNeeds:
+            now.specialtyNeeds ??
+            (now.base === old.baseSubcategoryId
+              ? old.specialtyNeeds
+              : profileById.get(now.base).specialtyNeeds),
+          ...(now.vocabulary ? { vocabulary: now.vocabulary } : {}),
           ...(now.addQuestions ? { extraQuestionIds: now.addQuestions } : {}),
         }
       : old,
@@ -68,7 +76,8 @@ for (const sub of listed.values()) {
     name: sub.name,
     categoryId: sub.categoryId,
     baseSubcategoryId: sub.base,
-    specialtyNeeds: base.specialtyNeeds,
+    specialtyNeeds: sub.specialtyNeeds ?? base.specialtyNeeds,
+    ...(sub.vocabulary ? { vocabulary: sub.vocabulary } : {}),
     ...(sub.group ? { group: sub.group } : {}),
     ...(sub.addQuestions ? { extraQuestionIds: sub.addQuestions } : {}),
   });

@@ -864,7 +864,7 @@
             "category": "travel_tours",
             "subcategory": "holiday_honeymoon_packages"
           },
-          "base": "travel_packages",
+          "base": "luxury_safaris",
           "icon_reference": "references/icons-v1.1/NexG_Discovery_Icons/15_Safaris_And_Tours/15_05_Travel_Packages.png",
           "source_subcategory_ids": [
             "travel-tours_holiday-honeymoon-packages",
@@ -2340,14 +2340,14 @@
             "category": "wellness",
             "subcategory": "wellness_retreats"
           },
-          "base": "travel_packages",
+          "base": "workshops",
           "group": "Wellness Programs",
           "icon_reference": null,
           "source_subcategory_ids": [
             "wellness_wellness-retreats"
           ],
           "nested_option_candidates": [],
-          "journey": "TOUR",
+          "journey": "TICKET",
           "legacy_discovery_keys": []
         },
         {
@@ -2843,7 +2843,7 @@
             "category": "premium_services",
             "subcategory": "yacht_charters"
           },
-          "base": "travel_packages",
+          "base": "car_rental",
           "icon_reference": null,
           "source_subcategory_ids": [
             "premium-services_yacht-charters"
@@ -3247,13 +3247,13 @@
             "category": "fashion_apparel",
             "subcategory": "tailoring_alterations"
           },
-          "base": "dry_cleaning",
+          "base": "personalized_gifts",
           "icon_reference": null,
           "source_subcategory_ids": [
             "fashion-apparel_tailoring-alterations"
           ],
           "nested_option_candidates": [],
-          "journey": "SERVICE",
+          "journey": "PURCHASE",
           "legacy_discovery_keys": []
         }
       ]
@@ -3758,13 +3758,13 @@
             "category": "pets",
             "subcategory": "pet_boarding_daycare"
           },
-          "base": "reservations",
+          "base": "warehousing",
           "icon_reference": null,
           "source_subcategory_ids": [
             "pets_pet-boarding-daycare"
           ],
           "nested_option_candidates": [],
-          "journey": "REQUEST",
+          "journey": "SERVICE",
           "legacy_discovery_keys": []
         },
         {
