@@ -78,6 +78,7 @@ export function ConnectedApplication({
   initialPayout,
   home = false,
   actorId,
+  whenSession,
   anonymousSession = false,
   emailOtpEnabled = false,
   savedHome,
@@ -89,7 +90,13 @@ export function ConnectedApplication({
   initialRecord?: MerchantApplicationRecord;
   initialPayout?: PayoutRecord;
   home?: boolean;
-  actorId: string;
+  /*
+   * Null for a visitor who has no session yet: the form shows at once, and
+   * `whenSession` starts (or waits for) the anonymous session the first time
+   * something has to reach the server. Everyone else passes their id.
+   */
+  actorId: string | null;
+  whenSession?: () => Promise<string>;
   anonymousSession?: boolean;
   emailOtpEnabled?: boolean;
   savedHome?: MerchantSavedHomeSource;
@@ -167,25 +174,24 @@ export function ConnectedApplication({
   const lastActivity = useRef(0);
   const currentEmail = useRef('');
   const setupLinkSent = useRef(false);
+  const actor = useRef(actorId);
+  if (actorId) actor.current = actorId;
+  /** The signed-in id, starting the visitor's session first when there is none yet. */
+  async function sessionActor(): Promise<string> {
+    if (actor.current) return actor.current;
+    if (!whenSession) throw new Error('Sign in again before saving your application.');
+    const id = await whenSession();
+    actor.current = id;
+    return id;
+  }
   // Verifying the email makes this anonymous visitor permanent before they
   // submit, so remember that they started anonymous (see merchant-setup-email).
   useEffect(() => {
-    if (anonymousSession) markStartedAnonymous(actorId);
+    if (anonymousSession && actorId) markStartedAnonymous(actorId);
   }, [anonymousSession, actorId]);
   useEffect(() => {
     alive.current = true;
     abort.current = new AbortController();
-    const client = createClient();
-    const unsubscribe = subscribeProtectedActor(client, actorId, () => {
-      alive.current = false;
-      abort.current.abort();
-      record.current = undefined;
-      payout.current = undefined;
-      keys.current.clear();
-      setExpired(true);
-      router.replace(merchantSessionSignInHref(home));
-      router.refresh();
-    });
     const activity = (event: Event) => {
       if (!event.isTrusted) return;
       if (!record.current || Date.now() - lastActivity.current < 60000 || !alive.current) return;
@@ -218,12 +224,31 @@ export function ConnectedApplication({
     return () => {
       alive.current = false;
       abort.current.abort();
-      unsubscribe();
       window.removeEventListener('pointerdown', activity);
       window.removeEventListener('keydown', activity);
     };
-  }, [router, home, actorId, anonymousSession]);
+  }, [router, home]);
+  /*
+   * Watches the session once there is one. Kept apart from the effect above:
+   * a visitor's session can start while their first save is waiting for it,
+   * and restarting that effect would cancel the save it was started for.
+   */
+  useEffect(() => {
+    if (!actorId) return;
+    return subscribeProtectedActor(createClient(), actorId, () => {
+      alive.current = false;
+      abort.current.abort();
+      record.current = undefined;
+      payout.current = undefined;
+      keys.current.clear();
+      setExpired(true);
+      router.replace(merchantSessionSignInHref(home));
+      router.refresh();
+    });
+  }, [router, home, actorId]);
   async function post(command: Record<string, unknown>) {
+    if (!alive.current) throw new Error('Sign in again before saving your application.');
+    await sessionActor();
     if (!alive.current) throw new Error('Sign in again before saving your application.');
     const fingerprint = JSON.stringify(command);
     let operationId = keys.current.get(fingerprint);
@@ -277,7 +302,7 @@ export function ConnectedApplication({
     try {
       const result = ownerLogin
         ? await requestOwnerEmailCode(address)
-        : await requestMerchantEmailCode(createClient().auth, actorId, address);
+        : await requestMerchantEmailCode(createClient().auth, await sessionActor(), address);
       if (currentEmail.current !== address) return false;
       if (result === 'verified') {
         setVerifiedEmail(address);
@@ -323,7 +348,7 @@ export function ConnectedApplication({
         record.current?.merchant_id ?? null,
       );
       if (!result.ok) throw new Error(result.message);
-    } else await verifyMerchantEmailCode(createClient().auth, actorId, address, code);
+    } else await verifyMerchantEmailCode(createClient().auth, await sessionActor(), address, code);
     if (currentEmail.current !== address)
       throw new Error('The business email changed. Request a new code for the current address.');
     setVerifiedEmail(address);
@@ -519,7 +544,7 @@ export function ConnectedApplication({
                 } else
                   await resendMerchantEmailCode(
                     createClient().auth,
-                    actorId,
+                    await sessionActor(),
                     normalizedBusinessEmail,
                   );
                 setVerificationMessage('A new code has been sent.');
@@ -550,7 +575,7 @@ export function ConnectedApplication({
     );
   }
   async function completeSubmission(email: string) {
-    if (shouldSendSetupLink({ anonymousSession, emailOtpEnabled, actorId })) {
+    if (shouldSendSetupLink({ anonymousSession, emailOtpEnabled, actorId: await sessionActor() })) {
       if (!setupLinkSent.current) {
         const result = await sendMerchantPasswordSetupLink(await getCaptchaToken());
         if (!result.ok) throw new Error(result.message);
@@ -610,8 +635,9 @@ export function ConnectedApplication({
       const email = String((input.business as { email?: unknown } | undefined)?.email ?? '')
         .trim()
         .toLowerCase();
+      const expected = await sessionActor();
       const { data, error } = await createClient().auth.getUser();
-      if (error || !data.user || data.user.id !== actorId)
+      if (error || !data.user || data.user.id !== expected)
         throw new Error('Your registration session changed. Sign in again before submitting.');
       if (
         data.user.is_anonymous ||
