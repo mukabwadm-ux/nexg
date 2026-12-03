@@ -63,7 +63,10 @@ export default async function CustomerBookingPage({
   if (!merchant?.id || !merchant.trading_name) notFound();
 
   const resources = (rows ?? []) as unknown as PublicResource[];
-  if (useEngine && !resourceError && rows && resources.length === 0) {
+  // The engine takes every booking once it is on for this business (owner, 2 Dec 2026); the old
+  // form serves only businesses without it, or an old ?resource= link.
+  void resourceError;
+  if (useEngine) {
     return (
       <CustomerBooking
         businessId={merchant.id}

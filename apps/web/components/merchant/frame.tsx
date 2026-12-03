@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import type { MerchantHome } from '@/app/merchant/layout';
+import { loadMerchantShape } from '@/lib/merchant-shape-load';
 import { requireMerchant } from '@/lib/partner';
 import { perRequest } from '@/lib/per-request';
 import { createClient } from '@/lib/supabase/server';
@@ -37,6 +38,11 @@ const shellSummary = perRequest(async (merchantId: string) =>
     .eq('id', merchantId)
     .maybeSingle(),
 );
+/* What the business does, for its menu (lib/merchant-shape). */
+const businessShape = perRequest(async (merchantId: string, openOrders: number) =>
+  loadMerchantShape(createClient(), merchantId, openOrders),
+);
+
 const operationalSummary = perRequest(async (merchantId: string) =>
   createClient().from('merchant_home_v').select('*').eq('merchant_id', merchantId).maybeSingle(),
 );
@@ -138,6 +144,7 @@ async function operationalContext(
   const live = m?.status === 'live';
   const documentsToDo =
     (m?.documents_missing ?? 0) + (m?.documents_to_fix ?? 0) + (m?.documents_asked_for ?? 0);
+  const shape = await businessShape(me.id, m?.orders_open ?? 0);
 
   return {
     me,
@@ -151,6 +158,7 @@ async function operationalContext(
       unreadMessages: m?.unread_messages ?? 0,
       documentsToDo,
       openDisputes: 0,
+      shape,
     }),
   };
 }
