@@ -51,6 +51,7 @@ interface SavedBooking {
 
 interface EngineBooking {
   status?: unknown;
+  paymentState?: unknown;
   model?: unknown;
   priceMinor?: unknown;
   paidMinor?: unknown;
@@ -114,6 +115,13 @@ export function stepFor(booking: EngineBooking, payInFull: boolean): Step | 'not
       : 'nothing';
   if (booking.status === 'confirmed' && paid > 0)
     return { step: 'balance', amount: remaining, expiresAt: null };
+  // A job the business priced after looking at it (laundry weighed, a repair diagnosed) waits for its
+  // whole price before the work goes on (owner, 2 Dec 2026).
+  if (
+    booking.paymentState === 'awaiting_payment' &&
+    !['cancelled', 'expired', 'completed'].includes(String(booking.status))
+  )
+    return { step: paid > 0 ? 'balance' : 'full', amount: remaining, expiresAt: null };
   return 'closed';
 }
 

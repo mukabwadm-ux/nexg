@@ -4006,7 +4006,7 @@ export class BookingEngine {
     const n = doc.nexg ?? {};
     const state = doc.status ?? n.status;
     if (
-      !(n.quoteRange || n.priceFirstQuote || n.prepaidRequest) ||
+      !(n.quoteRange || n.priceFirstQuote || n.prepaidRequest || n.specialistPricedForNexg) ||
       n.acceptedPolicies?.paymentPolicyId !== PREPAID_POLICY
     )
       throw new BookingError(
@@ -4030,9 +4030,12 @@ export class BookingEngine {
     const depositStep = state === 'held' && paidBefore === 0;
     const due = depositStep
       ? (n.pricing?.dueNowMinor ?? 0)
-      : QUOTE_BALANCE_STATES.has(state) && n.pricing?.finalMinor !== undefined
-        ? Math.max(n.pricing.finalMinor - paidBefore + (n.refundedMinor ?? 0), 0)
-        : 0;
+      : n.specialistPricedForNexg && !['cancelled', 'expired'].includes(state)
+        ? // A specialist job the business priced (laundry weighed, a repair diagnosed): its whole price.
+          Math.max((n.pricing?.totalDueMinor ?? 0) - paidBefore + (n.refundedMinor ?? 0), 0)
+        : QUOTE_BALANCE_STATES.has(state) && n.pricing?.finalMinor !== undefined
+          ? Math.max(n.pricing.finalMinor - paidBefore + (n.refundedMinor ?? 0), 0)
+          : 0;
     if (depositStep && expired)
       throw new BookingError(
         409,

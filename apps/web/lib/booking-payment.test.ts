@@ -121,6 +121,21 @@ describe('what a booking owes now', () => {
     expect(stepFor({ ...priced, paidMinor: 20000000 }, false)).toBe('nothing');
   });
 
+  it('a job priced after weighing or diagnosis is paid in full before the work goes on', () => {
+    const weighed = {
+      status: 'pending',
+      model: 'LINKED_WINDOWS',
+      paymentState: 'awaiting_payment',
+      paidMinor: 0,
+      pricing: { totalDueMinor: 120000, dueNowMinor: 120000 },
+    };
+    expect(stepFor(weighed, false)).toEqual({ step: 'full', amount: 120000, expiresAt: null });
+    expect(
+      stepFor({ ...weighed, paymentState: 'provider_verified', paidMinor: 120000 }, false),
+    ).toBe('nothing');
+    expect(stepFor({ ...weighed, status: 'cancelled' }, false)).toBe('closed');
+  });
+
   it('a quote reserved under the old rule pays its final price less the deposit', () => {
     const quote = {
       ...held,
