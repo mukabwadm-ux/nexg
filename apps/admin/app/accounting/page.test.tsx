@@ -9,6 +9,35 @@ vi.mock('@/components/console-shell', () => ({
 }));
 const grant = vi.hoisted(() => ({ level: 'full' }));
 vi.mock('@/lib/staff', () => ({ requireStaff: async () => ({ accountingAccess: grant.level }) }));
+const books = vi.hoisted(() => ({
+  status: { waiting: 0, oldest_waiting_at: null, delivered: 54, last_delivered_at: null } as {
+    waiting: number;
+    oldest_waiting_at: string | null;
+    delivered: number;
+    last_delivered_at: string | null;
+  } | null,
+}));
+vi.mock('@/lib/books-feed', () => ({ booksFeedStatus: async () => books.status }));
+
+it('says whether Finance has reached the books', async () => {
+  const html = renderToStaticMarkup(await AccountingPage({}));
+  expect(html).toContain('All 54 Finance entries in the books');
+});
+
+it('says when Finance entries have stopped reaching the books', async () => {
+  books.status = {
+    waiting: 3,
+    oldest_waiting_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    delivered: 54,
+    last_delivered_at: null,
+  };
+  try {
+    const html = renderToStaticMarkup(await AccountingPage({}));
+    expect(html).toContain('3 Finance entries waiting for the books since');
+  } finally {
+    books.status = { waiting: 0, oldest_waiting_at: null, delivered: 54, last_delivered_at: null };
+  }
+});
 
 it('opens the company books without an example link', async () => {
   const html = renderToStaticMarkup(await AccountingPage({}));
