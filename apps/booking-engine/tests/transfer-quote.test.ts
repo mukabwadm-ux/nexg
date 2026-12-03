@@ -70,6 +70,7 @@ test('a transfer is priced per trip, paid in full, then given a driver', async (
         flightNumber: 'KQ 101',
       },
       startTime: '2030-01-03T10:00:00+03:00',
+      quantity: 2,
     } as any,
     key(),
     true,
@@ -109,7 +110,10 @@ test('a transfer is priced per trip, paid in full, then given a driver', async (
     engine,
     owner,
     booking.id,
-    { expected_version: booking.version, driver: { first_name: 'Otieno', vehicle: 'White Noah', plate: 'KDA 123X' } },
+    {
+      expected_version: booking.version,
+      driver: { first_name: 'Otieno', vehicle: 'White Noah', plate: 'KDA 123X' },
+    },
     key(),
   );
   booking = (await engine.merchantBooking(owner, booking.id)) as any;

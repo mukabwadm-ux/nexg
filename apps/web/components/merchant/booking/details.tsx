@@ -43,12 +43,7 @@ export function BookingDetails({
   apiBase: string;
   disabled: boolean;
   error: string | null;
-  onMutation: (
-    action: string,
-    body: unknown,
-    message: string,
-    method?: string,
-  ) => Promise<boolean>;
+  onMutation: (action: string, body: unknown, message: string, method?: string) => Promise<boolean>;
 }) {
   const [changingTime, setChangingTime] = useState(false);
   const [finishing, setFinishing] = useState(false);

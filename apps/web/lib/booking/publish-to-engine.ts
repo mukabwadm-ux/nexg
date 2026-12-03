@@ -16,7 +16,11 @@ import {
   resourceKindsFor,
   sessionOccurrenceInput,
   specialistPlan,
+  tableReservationSetup,
+  type EngineConfiguration,
 } from '@/lib/booking/engine-offering';
+import { getBookingProfile } from '@nexg/booking-config/profiles';
+
 import { merchantBookingIdentity } from '@/lib/booking/identity';
 import { merchantBookingBootstrapIdentity } from '@/lib/booking/onboarding-bootstrap';
 
@@ -79,10 +83,10 @@ export async function linkOfferingToEngine(item: Offering): Promise<EngineLink> 
     };
 
     // A workspace not started yet is started from the business's approved application.
-    let workspace = await call<{ resources?: { id: string; kind: string; active?: boolean }[] }>(
-      'GET',
-      ['workspace'],
-    );
+    let workspace = await call<{
+      resources?: { id: string; kind: string; active?: boolean }[];
+      configuration?: EngineConfiguration;
+    }>('GET', ['workspace']);
     if (!workspace.ok && workspace.data?.type?.endsWith('initialization_required')) {
       const owner = await merchantBookingBootstrapIdentity(identity);
       if (!owner) return { linked: false, reason: 'not_allowed' };
@@ -106,6 +110,20 @@ export async function linkOfferingToEngine(item: Offering): Promise<EngineLink> 
         if (!made.ok || !made.data?.id)
           return { linked: false, reason: 'failed', message: made.data?.title };
         resourceIds.push(made.data.id);
+      }
+    }
+
+    /* Gap 13: a restaurant (food on the cart) that lists a table opens table bookings too. */
+    const configuration = workspace.data.configuration;
+    if (
+      schema.model === 'SPACE_RESERVATION' &&
+      configuration?.subcategoryId &&
+      getBookingProfile(configuration.subcategoryId)?.defaultModelId !== 'SPACE_RESERVATION'
+    ) {
+      const setup = tableReservationSetup(configuration, identity.businessId, item, resourceIds);
+      if (setup) {
+        const saved = await call('PUT', ['configuration'], setup);
+        if (!saved.ok) return { linked: false, reason: 'failed', message: saved.data?.title };
       }
     }
 

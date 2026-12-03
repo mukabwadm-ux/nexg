@@ -77,7 +77,7 @@ const kesMinor = (value: string) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
 };
 
-/** A new resource for an offering that has none of its kind yet: open every day, 08:00 to 20:00. */
+/** A new resource for an offering that has none of its kind yet: open every day, 08:00 to 20:00 (tables to 23:00). */
 export function engineResourceInput(item: Offering, kind: EngineResourceKind) {
   const places = num(
     item.fields.participant_limit ?? item.fields.group_size_max ?? item.fields.party_max,
@@ -89,11 +89,24 @@ export function engineResourceInput(item: Offering, kind: EngineResourceKind) {
     vehicle: 'Vehicle',
     capacity_pool: `${item.name} places`.slice(0, 120),
   };
+  // A table seats its largest party; a vehicle carries its passenger limit (gaps 12 and 13).
+  const seats =
+    kind === 'space'
+      ? num(item.fields.party_max, 6)
+      : kind === 'vehicle'
+        ? num(item.fields.passenger_limit, 4)
+        : null;
   return {
     name: named[kind],
     kind,
-    quantity: kind === 'capacity_pool' ? places : 1,
-    schedule: { days: [0, 1, 2, 3, 4, 5, 6], start: '08:00', end: '20:00' },
+    quantity: kind === 'capacity_pool' ? places : kind === 'space' ? seats! : 1,
+    ...(seats ? { partyCapacity: seats } : {}),
+    // Tables stay open for dinner.
+    schedule: {
+      days: [0, 1, 2, 3, 4, 5, 6],
+      start: '08:00',
+      end: kind === 'space' ? '23:00' : '20:00',
+    },
   };
 }
 
@@ -403,4 +416,91 @@ export function specialistPlan(
     default:
       return null;
   }
+}
+
+/** A business's booking setup as the engine's workspace returns it (the parts used here). */
+export interface EngineConfiguration {
+  subcategoryId: string;
+  answers?: Record<string, unknown>;
+  operationalAnswers?: Record<string, unknown>;
+  bookingSetup?: Record<string, unknown>;
+  canonicalAnswers?: Record<string, unknown>;
+  published?: boolean;
+  revision?: number;
+}
+
+interface SpacePolicy {
+  spaces: {
+    resource_id: string;
+    minimum_party_size: number;
+    maximum_party_size: number;
+    active: boolean;
+  }[];
+  combinations: unknown[];
+  turnover_minutes?: number;
+}
+
+/**
+ * The setup that also opens table bookings for a business whose main work is
+ * something else, a restaurant's food cart (owner, 2 Dec 2026: "if the
+ * restaurant has an option for table reservation, use the option to book";
+ * gap 13). It keeps every answer already given and adds the tables to the
+ * space policy. Null when the setup already takes these tables.
+ */
+export function tableReservationSetup(
+  configuration: EngineConfiguration,
+  businessId: string,
+  item: Offering,
+  tableIds: string[],
+): Record<string, unknown> | null {
+  const canonical = { ...(configuration.canonicalAnswers ?? {}) };
+  const policy = (canonical.BQ_SPACE_POLICY as SpacePolicy | undefined) ?? {
+    spaces: [],
+    combinations: [],
+  };
+  const authority = Array.isArray(canonical.Q_DATA_AUTHORITY)
+    ? (canonical.Q_DATA_AUTHORITY as { data_class?: string }[])
+    : [];
+  const missing = tableIds.filter((id) => !policy.spaces.some((s) => s.resource_id === id));
+  const hasAuthority = authority.some((a) => a.data_class === 'reservations');
+  if (canonical.BQ_OFFERS_TABLE_RESERVATIONS === true && !missing.length && hasAuthority)
+    return null;
+  const partyMax = num(item.fields.party_max ?? item.fields.participant_limit, 6);
+  return {
+    subcategoryId: configuration.subcategoryId,
+    answers: configuration.answers ?? {},
+    operationalAnswers: configuration.operationalAnswers ?? {},
+    bookingSetup: configuration.bookingSetup ?? {},
+    published: configuration.published === true,
+    ...(configuration.revision ? { expectedVersion: configuration.revision } : {}),
+    canonicalAnswers: {
+      ...canonical,
+      BQ_OFFERS_TABLE_RESERVATIONS: true,
+      Q_DATA_AUTHORITY: hasAuthority
+        ? authority
+        : [
+            ...authority,
+            {
+              data_class: 'reservations',
+              authority: 'NEXG_AUTHORITATIVE',
+              owner_reference: 'nexg-booking-engine',
+              scope: { business_id: businessId },
+            },
+          ],
+      BQ_SPACE_POLICY: {
+        ...policy,
+        spaces: [
+          ...policy.spaces,
+          ...missing.map((id) => ({
+            resource_id: id,
+            minimum_party_size: num(item.fields.party_min, 1),
+            maximum_party_size: partyMax,
+            active: true,
+          })),
+        ],
+        combinations: policy.combinations ?? [],
+        turnover_minutes: policy.turnover_minutes ?? (num(item.fields.turnover_minutes, 15) || 15),
+      },
+    },
+  };
 }

@@ -2393,7 +2393,8 @@ export class BookingEngine {
       // An airport transfer the business quotes per trip goes the same way (owner, 2 Dec 2026; gap 12).
       const quoteReserve =
         publicOnly &&
-        (n.model === 'REQUEST_QUOTE' || (n.model === 'TRANSFER' && n.intakeMode === 'request_quote')) &&
+        (n.model === 'REQUEST_QUOTE' ||
+          (n.model === 'TRANSFER' && n.intakeMode === 'request_quote')) &&
         !externalPrice;
       if (quoteReserve)
         Object.assign(
@@ -2730,7 +2731,10 @@ export class BookingEngine {
   async merchantBooking(identity: Identity, id: string) {
     const { doc } = await this.locateBooking(identity, id, this.request(identity));
     const positions = await this.driverPositions(identity, [doc]);
-    return this.withPosition(this.bookingView(doc, 'merchant'), positions.get(String(doc.publicId)));
+    return this.withPosition(
+      this.bookingView(doc, 'merchant'),
+      positions.get(String(doc.publicId)),
+    );
   }
   async customerBooking(identity: Identity, id: string, token: string | undefined) {
     const { doc } = await this.locateBooking(identity, id, this.request(identity));
