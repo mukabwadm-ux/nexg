@@ -104,7 +104,24 @@ describe('what a booking owes now', () => {
       expiresAt: null,
     });
   });
-  it('a quote is reserved with half of its top, then pays its final price less the deposit', () => {
+  it('a quote asked for nothing is paid in full once the business prices it', () => {
+    const asked = {
+      status: 'pending',
+      model: 'REQUEST_QUOTE',
+      paidMinor: 0,
+      pricing: { totalDueMinor: 24000000, dueNowMinor: 0 },
+    };
+    expect(stepFor(asked, false)).toBe('nothing');
+    const priced = {
+      ...asked,
+      status: 'accepted',
+      pricing: { totalDueMinor: 20000000, finalMinor: 20000000, dueNowMinor: 20000000 },
+    };
+    expect(stepFor(priced, false)).toEqual({ step: 'full', amount: 20000000, expiresAt: null });
+    expect(stepFor({ ...priced, paidMinor: 20000000 }, false)).toBe('nothing');
+  });
+
+  it('a quote reserved under the old rule pays its final price less the deposit', () => {
     const quote = {
       ...held,
       model: 'REQUEST_QUOTE',

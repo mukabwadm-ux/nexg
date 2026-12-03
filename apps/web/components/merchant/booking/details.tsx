@@ -51,7 +51,8 @@ export function BookingDetails({
   const [recordingRefund, setRecordingRefund] = useState(false);
   const [pricingQuote, setPricingQuote] = useState(false);
   const [priceError, setPriceError] = useState('');
-  // A quote the customer reserved with half of the top of its range is accepted with the final price (owner, 25 Nov 2026).
+  // A customer's quote is accepted with the business's final price, which the customer then pays in full (owner,
+  // 2 Dec 2026).
   const reservedQuote = booking.model === 'REQUEST_QUOTE' && !!booking.pricing?.quoteRange;
   const nonblocking = NONBLOCKING.has(booking.model);
   const captureOnly = booking.executionMode === 'request_capture';

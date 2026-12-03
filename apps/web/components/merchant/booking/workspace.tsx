@@ -1675,7 +1675,7 @@ function OfferingForm({
               refundTerms: String(values.get('refundTerms') || ''),
             },
             resourceSelectionMode: values.get('resourceSelectionMode'),
-            // Owner, 25 Nov 2026: a quote has a price range, and customers reserve it with half of the highest.
+            // A quote has a price range as guidance; customers ask for nothing and pay the final price in full (owner, 2 Dec 2026).
             ...(model === 'REQUEST_QUOTE'
               ? {
                   quoteRange: {
@@ -1763,7 +1763,7 @@ function OfferingForm({
             </Field>
             <Field
               label="Highest expected price in KES"
-              hint="Customers reserve with half of this. Your final price can be lower."
+              hint="Shown to customers as a guide. They pay nothing to ask; you send the final price and they pay it in full."
             >
               <input
                 name="quoteMax"
