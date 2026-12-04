@@ -332,12 +332,12 @@ export function ConnectedApplication({
     setVerificationCode('');
     setVerificationMessage('');
   }
-  async function verifyInlineEmailCode() {
-    if (!/^(?:\d{6}|\d{8})$/.test(verificationCode) || verifyingEmail) return;
+  async function verifyInlineEmailCode(code = verificationCode) {
+    if (!/^(?:\d{6}|\d{8})$/.test(code) || verifyingEmail) return;
     setVerifyingEmail(true);
     setVerificationMessage('');
     try {
-      await verifyEmailCode(normalizedBusinessEmail, verificationCode);
+      await verifyEmailCode(normalizedBusinessEmail, code);
     } catch (error) {
       setVerificationMessage(
         error instanceof Error ? error.message : 'We could not verify this code.',
@@ -482,8 +482,12 @@ export function ConnectedApplication({
             disabled={verifyingEmail || resendingCode}
             aria-describedby="merchant-registration-email-code-message"
             onChange={(event) => {
-              setVerificationCode(event.currentTarget.value.replace(/\D/g, '').slice(0, 8));
+              const next = event.currentTarget.value.replace(/\D/g, '').slice(0, 8);
+              setVerificationCode(next);
               setVerificationMessage('');
+              /* Owner, 4 Dec 2026: check the code as soon as it is complete,
+                 typed or pasted, with no second click. */
+              if (next.length === 6 || next.length === 8) void verifyInlineEmailCode(next);
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
@@ -764,14 +768,6 @@ export function ConnectedApplication({
           })
         }
         onSubmit={submit}
-        renderAgreement={() => (
-          <p className="border-border text-muted mb-4 rounded-xl border p-4 text-sm font-semibold leading-[1.6]">
-            That is all we need to open your workspace. You finish the rest from your dashboard:
-            your business details, hours, what you sell, payout details, the merchant agreement, the
-            data processing agreement and your documents. NexG then checks your documents, signs
-            both agreements and approves you, and your business goes live.
-          </p>
-        )}
         canSubmit={!emailOtpEnabled || emailIsVerified}
         emailFieldDisabled={
           emailOtpEnabled &&

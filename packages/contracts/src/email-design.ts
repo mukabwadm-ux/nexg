@@ -132,6 +132,17 @@ export const EMAIL_PURPOSES: EmailPurpose[] = [
     supabaseTemplate: 'Authentication > Emails > Reset password',
   },
   {
+    key: 'auth.signup_confirmation',
+    label: 'Confirm a new account',
+    area: 'Access and security',
+    audience: 'ACCOUNT',
+    tone: 'gold',
+    eyebrow: 'CONFIRM YOUR EMAIL',
+    actionLabel: 'Confirm your email',
+    sender: 'supabase',
+    supabaseTemplate: 'Authentication > Emails > Confirm signup',
+  },
+  {
     key: 'auth.verification_welcome',
     label: 'Welcome and verify email',
     area: 'Access and security',
@@ -219,7 +230,8 @@ export const EMAIL_PURPOSES: EmailPurpose[] = [
     eyebrow: 'ACTION REQUIRED',
     actionLabel: 'Review and upload document',
     conceptId: '09-documents-action-required',
-    sender: 'none',
+    sender: 'outbox',
+    templates: ['bell_merchant.application_changes_requested', 'bell_merchant.documents_returned'],
   },
   {
     key: 'merchant.approved',
@@ -242,7 +254,17 @@ export const EMAIL_PURPOSES: EmailPurpose[] = [
     eyebrow: 'APPLICATION UPDATE',
     actionLabel: 'Review application decision',
     conceptId: '11-application-not-approved',
-    sender: 'none',
+    sender: 'outbox',
+    templates: ['bell_merchant.application_rejected'],
+  },
+  {
+    key: 'merchant.business_email_code',
+    label: 'Business email code',
+    area: 'Onboarding and verification',
+    audience: M,
+    tone: 'gold',
+    eyebrow: 'VERIFY YOUR BUSINESS EMAIL',
+    sender: 'website',
   },
   {
     key: 'merchant.document_expiring',
@@ -598,6 +620,39 @@ export const EMAIL_PURPOSES: EmailPurpose[] = [
     eyebrow: 'STAY CONFIRMED',
     sender: 'website',
   },
+  {
+    key: 'guest.stay_review',
+    label: 'Stay review requests',
+    area: 'Guests',
+    audience: 'GUEST',
+    tone: 'gold',
+    eyebrow: 'HOW WAS YOUR STAY?',
+    actionLabel: 'Leave a review',
+    sender: 'outbox',
+    templates: ['stay_review_%'],
+  },
+  {
+    key: 'guest.pay_link',
+    label: 'Concierge payment links',
+    area: 'Guests',
+    audience: 'GUEST',
+    tone: 'gold',
+    eyebrow: 'PAYMENT LINK',
+    actionLabel: 'Pay now',
+    sender: 'outbox',
+    templates: ['concierge_pay_link'],
+  },
+  {
+    key: 'guest.booking',
+    label: 'Booking updates',
+    area: 'Guests',
+    audience: 'GUEST',
+    tone: 'blue',
+    eyebrow: 'YOUR BOOKING',
+    actionLabel: 'View your booking',
+    sender: 'outbox',
+    templates: ['bell_booking.%'],
+  },
 
   // Riders and hosts
   {
@@ -654,7 +709,12 @@ export const EMAIL_PURPOSES: EmailPurpose[] = [
     eyebrow: 'HIRING',
     actionLabel: 'Open Hiring',
     sender: 'outbox',
-    templates: ['bell_merchant.vacancy_application', 'bell_careers.vacancy_taken_down'],
+    templates: [
+      'bell_merchant.vacancy_application',
+      'bell_merchant.vacancy_%',
+      'bell_merchant.job_application_%',
+      'bell_careers.vacancy_taken_down',
+    ],
   },
 
   // NexG team
@@ -682,6 +742,17 @@ export const EMAIL_PURPOSES: EmailPurpose[] = [
   },
 
   // Everything else
+  {
+    key: 'comms.message',
+    label: 'Messages from Communications',
+    area: 'Everything else',
+    audience: 'NEXG',
+    tone: 'gold',
+    eyebrow: 'FROM NEXG',
+    actionLabel: 'Open NexG',
+    sender: 'console',
+    templates: ['comms.%'],
+  },
   {
     key: 'all',
     label: 'Every other email',
@@ -1323,6 +1394,35 @@ export function supabaseRecoveryTemplate(options: RenderOptions = {}): string {
   });
 }
 
+/**
+ * supabase/templates/confirm-signup.html: confirm the email of a new account
+ * (password sign-up). The link is Supabase's own confirmation URL, as with its
+ * default email, so nothing else about confirming changes.
+ */
+export function supabaseConfirmSignupTemplate(options: RenderOptions = {}): string {
+  return frame({
+    docTitle: 'Confirm your NexG email',
+    preheader: 'Confirm your email to finish creating your NexG account.',
+    audience: 'ACCOUNT',
+    footerName: 'NexG',
+    tone: 'gold',
+    eyebrow: 'CONFIRM YOUR EMAIL',
+    title: 'Confirm your email',
+    body:
+      P(
+        'Thank you for creating a NexG account with <strong>{{ .Email }}</strong>. Confirm it is your email with the button below.',
+      ) +
+      button('Confirm your email', '{{ .ConfirmationURL }}') +
+      note('The button works once and expires.') +
+      callout(
+        'Did not sign up?',
+        'You can ignore this email. No account is created without the confirmation.',
+      ),
+    assetBase: options.assetBase ?? DEFAULT_ASSET_BASE,
+    supportEmail: options.supportEmail ?? SUPPORT_EMAIL,
+  });
+}
+
 /** The house version of each Supabase email, by purpose. */
 export function supabaseTemplateFor(
   purposeKey: string,
@@ -1330,5 +1430,6 @@ export function supabaseTemplateFor(
 ): string | null {
   if (purposeKey === 'auth.code') return supabaseCodeTemplate(options);
   if (purposeKey === 'auth.password_reset') return supabaseRecoveryTemplate(options);
+  if (purposeKey === 'auth.signup_confirmation') return supabaseConfirmSignupTemplate(options);
   return null;
 }

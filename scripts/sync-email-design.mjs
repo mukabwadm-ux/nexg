@@ -6,7 +6,8 @@
  *   - supabase/functions/notify-dispatch/email-design.ts, the same file for
  *     the edge function that sends queued emails (Deno cannot import the
  *     workspace package);
- *   - supabase/templates/otp-code.html and password-recovery.html, the
+ *   - supabase/templates/otp-code.html, password-recovery.html and
+ *     confirm-signup.html, the
  *     emails Supabase sends itself. Locally config.toml points at them; in
  *     production they are pasted into Supabase > Authentication > Emails
  *     (Admin > Settings > Notifications & templates has a Copy button).
@@ -31,6 +32,11 @@ writeFileSync(join(root, 'supabase/templates/otp-code.html'), `${design.supabase
 writeFileSync(
   join(root, 'supabase/templates/password-recovery.html'),
   `${design.supabaseRecoveryTemplate()}\n`,
+);
+
+writeFileSync(
+  join(root, 'supabase/templates/confirm-signup.html'),
+  `${design.supabaseConfirmSignupTemplate()}\n`,
 );
 
 console.log('Email design copied to notify-dispatch; Supabase templates written.');
