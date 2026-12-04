@@ -646,7 +646,21 @@ export async function platformDriver(
   input: unknown,
   key?: string,
 ): Promise<ApiReservation> {
-  const manager = managerOf(identity);
+  await setDriver(engine, managerOf(identity), id, input, key);
+  return engine.platformReservation(identity, id);
+}
+
+/**
+ * Sets or clears a reservation's driver: NexG's API (above) and the business's own
+ * calendar (PUT /v1/bookings/{id}/driver, gap 12, 3 Dec 2026) share this one step.
+ */
+export async function setDriver(
+  engine: BookingEngine,
+  manager: Identity,
+  id: string,
+  input: unknown,
+  key?: string,
+): Promise<void> {
   const body = fields(input, ['expected_version', 'driver'], ['expected_version', 'driver']);
   const expectedVersion = version(body.expected_version);
   const driver = body.driver === null ? null : normalizeDriver(body.driver);
@@ -693,5 +707,4 @@ export async function platformDriver(
     });
     return { id };
   });
-  return engine.platformReservation(identity, id);
 }

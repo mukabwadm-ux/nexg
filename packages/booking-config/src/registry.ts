@@ -32,6 +32,7 @@ export const registry: Registry = {
       subcategoryId: variant.subcategoryId,
       name: variant.name,
       specialtyNeeds: variant.specialtyNeeds,
+      ...(variant.vocabulary ? { vocabulary: { ...base.vocabulary, ...variant.vocabulary } } : {}),
       rules: base.rules.map((rule) => ({
         ...structuredClone(rule),
         id: rule.id.replace(`_${base.subcategoryId}_`, `_${variant.subcategoryId}_`),

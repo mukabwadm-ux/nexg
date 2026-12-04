@@ -43,7 +43,7 @@ export function BookingDetails({
   apiBase: string;
   disabled: boolean;
   error: string | null;
-  onMutation: (action: string, body: unknown, message: string) => Promise<boolean>;
+  onMutation: (action: string, body: unknown, message: string, method?: string) => Promise<boolean>;
 }) {
   const [changingTime, setChangingTime] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -51,8 +51,18 @@ export function BookingDetails({
   const [recordingRefund, setRecordingRefund] = useState(false);
   const [pricingQuote, setPricingQuote] = useState(false);
   const [priceError, setPriceError] = useState('');
-  // A quote the customer reserved with half of the top of its range is accepted with the final price (owner, 25 Nov 2026).
-  const reservedQuote = booking.model === 'REQUEST_QUOTE' && !!booking.pricing?.quoteRange;
+  // A customer's quote is accepted with the business's final price, which the customer then pays in full (owner,
+  // 2 Dec 2026).
+  // An airport transfer is priced per trip the same way (gap 12).
+  const pricedFirst = !!booking.priceFirstQuote;
+  const reservedQuote =
+    pricedFirst || (booking.model === 'REQUEST_QUOTE' && !!booking.pricing?.quoteRange);
+  const awaitingPayment =
+    pricedFirst &&
+    booking.status === 'accepted' &&
+    (booking.paidMinor ?? 0) - (booking.refundedMinor ?? 0) < (booking.pricing?.totalDueMinor ?? 0);
+  const [settingDriver, setSettingDriver] = useState(false);
+  const transfer = booking.model === 'TRANSFER';
   const nonblocking = NONBLOCKING.has(booking.model);
   const captureOnly = booking.executionMode === 'request_capture';
   const custody = ['ASSET_INTERVAL', 'STORAGE', 'SPACE_RESERVATION'].includes(booking.model);
@@ -223,7 +233,76 @@ export function BookingDetails({
               setChangingTime(false);
           }}
         />
-      ) : pricingQuote && booking.pricing?.quoteRange ? (
+      ) : settingDriver ? (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const plate = String(form.get('plate') ?? '').trim();
+            void onMutation(
+              'driver',
+              {
+                expected_version: booking.version,
+                driver: {
+                  first_name: String(form.get('firstName') ?? '').trim(),
+                  vehicle: String(form.get('vehicle') ?? '').trim(),
+                  ...(plate ? { plate } : {}),
+                },
+              },
+              'Driver saved. The customer sees who is coming.',
+              'PUT',
+            ).then((done) => {
+              if (done) setSettingDriver(false);
+            });
+          }}
+        >
+          <Field label="Driver’s first name">
+            <input
+              name="firstName"
+              required
+              maxLength={60}
+              defaultValue={booking.driver?.firstName}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Vehicle" hint="For example White Toyota Noah.">
+            <input
+              name="vehicle"
+              required
+              maxLength={80}
+              defaultValue={booking.driver?.vehicle}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Plate (optional)">
+            <input
+              name="plate"
+              maxLength={20}
+              defaultValue={booking.driver?.plate ?? ''}
+              placeholder="KDA 123A"
+              autoCapitalize="characters"
+              className={inputClass}
+            />
+          </Field>
+          <p className="text-muted text-xs leading-relaxed">
+            The customer sees the first name, vehicle and plate. Never add a phone number here.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button className={primaryClass} type="submit" disabled={disabled}>
+              Save driver
+            </button>
+            <button
+              className={buttonClass}
+              type="button"
+              disabled={disabled}
+              onClick={() => setSettingDriver(false)}
+            >
+              Back
+            </button>
+          </div>
+        </form>
+      ) : pricingQuote ? (
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -249,7 +328,13 @@ export function BookingDetails({
         >
           <Field
             label="Final price (KES)"
-            hint={`The customer reserved against ${money(booking.pricing.quoteRange.minMinor)} to ${money(booking.pricing.quoteRange.maxMinor)} and paid ${money(booking.paidMinor ?? 0)}. They pay the final price less that, or are owed back what they paid above it.`}
+            hint={
+              booking.pricing?.quoteRange && (booking.paidMinor ?? 0) > 0
+                ? `The customer reserved against ${money(booking.pricing.quoteRange.minMinor)} to ${money(booking.pricing.quoteRange.maxMinor)} and paid ${money(booking.paidMinor ?? 0)}. They pay the final price less that, or are owed back what they paid above it.`
+                : transfer
+                  ? 'The price for this trip. The customer pays it in full through NexG; then confirm the vehicle and name the driver.'
+                  : 'The customer pays this price in full through NexG before the work goes ahead.'
+            }
           >
             <input name="price" required inputMode="decimal" className={inputClass} />
           </Field>
@@ -385,10 +470,27 @@ export function BookingDetails({
               Start work
             </button>
           ) : null}
+          {!booking.specialist && !nonblocking && pricedFirst && booking.status === 'pending' ? (
+            <button
+              disabled={disabled}
+              className={primaryClass}
+              onClick={() => setPricingQuote(true)}
+            >
+              {transfer ? 'Price this trip' : 'Accept with final price'}
+            </button>
+          ) : null}
+          {awaitingPayment ? (
+            <p className="text-muted w-full text-sm">
+              Waiting for the customer to pay {money(booking.pricing?.totalDueMinor ?? 0)} through
+              NexG. Confirm once it is paid.
+            </p>
+          ) : null}
           {!booking.specialist &&
           !nonblocking &&
           !captureOnly &&
-          ['pending', 'held'].includes(booking.status) ? (
+          (pricedFirst
+            ? booking.status === 'accepted' && !awaitingPayment
+            : ['pending', 'held'].includes(booking.status)) ? (
             <button
               disabled={disabled}
               className={primaryClass}
@@ -401,6 +503,15 @@ export function BookingDetails({
               }
             >
               Confirm booking
+            </button>
+          ) : null}
+          {transfer && ['confirmed', 'in_progress'].includes(booking.status) ? (
+            <button
+              disabled={disabled}
+              className={booking.driver ? buttonClass : primaryClass}
+              onClick={() => setSettingDriver(true)}
+            >
+              {booking.driver ? 'Change driver' : 'Assign driver'}
             </button>
           ) : null}
           {!booking.specialist &&

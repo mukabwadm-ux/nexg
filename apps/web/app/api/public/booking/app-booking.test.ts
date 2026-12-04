@@ -8,6 +8,11 @@ const mock = vi.hoisted(() => ({
   session: vi.fn(),
   token: vi.fn(),
   record: vi.fn(),
+  web: vi.fn(),
+}));
+// The website's own sign-in (gap 2): none unless a test says so.
+vi.mock('../../../../lib/booking/web-session', () => ({
+  webBookingSession: mock.web,
 }));
 vi.mock('../../../../lib/booking/public-access', () => ({
   publicMerchantBookingAccess: mock.access,
@@ -34,6 +39,7 @@ beforeEach(() => {
   for (const fn of Object.values(mock)) fn.mockReset();
   mock.access.mockResolvedValue('available');
   mock.token.mockResolvedValue(null);
+  mock.web.mockResolvedValue({ kind: 'none' });
   vi.stubEnv('BOOKING_BRIDGE_SECRET', 's'.repeat(40));
   vi.stubEnv('BOOKING_ENGINE_URL', 'https://booking.example.test');
 });
@@ -75,6 +81,34 @@ describe('booking from the app with its sign-in', () => {
       'POST',
       body,
       itemId,
+      `account_${userId}`,
+    );
+  });
+
+  it('saves a booking made on the website while signed in, so it can be paid online', async () => {
+    mock.session.mockResolvedValue({ kind: 'none' });
+    mock.web.mockResolvedValue({ kind: 'signed_in', userId, anonymous: false, client });
+    const body = { booking: { id: 'bk2', status: 'held' }, customerToken: 't'.repeat(43) };
+    mock.forward.mockResolvedValue(Response.json(body, { status: 201 }));
+    const response = await POST(
+      new Request(url('bookings'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: 'sb-127-auth-token=x' },
+        body: '{}',
+      }),
+      { params: { businessId, path: ['bookings'] } },
+    );
+    expect(response.status).toBe(201);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    const [, , identity] = mock.forward.mock.calls[0]!;
+    expect(identity).toEqual({ businessId, userId: `account_${userId}`, role: 'customer' });
+    expect(mock.record).toHaveBeenCalledWith(
+      client,
+      businessId,
+      ['bookings'],
+      'POST',
+      body,
+      null,
       `account_${userId}`,
     );
   });

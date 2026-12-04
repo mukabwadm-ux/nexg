@@ -88,8 +88,8 @@ test('a product opens the one item sheet: its aisle, the shared stepper and "Add
   assert.doesNotMatch(fresh, /Order from/, 'inside the store the store card is left out');
   const jar = product(1, 15, 'Mystery Jar');
   const unpriced = sheet(jar, { ...shop, items: [...shop.items, jar] });
-  assert.match(unpriced, /no listed price yet/);
-  assert.match(unpriced, /class="offering-sheet__primary" disabled=""/);
+  // Unpriced: a request for a price to the shop, not the cart (owner’s rule, 2 Dec 2026).
+  assert.match(unpriced, /Price on request[\s\S]*Send request/);
   const gone = { ...milk, isAvailable: false };
   const unavailable = sheet(gone, { ...shop, items: [gone, ...shop.items.slice(1)] });
   assert.match(unavailable, /This product is currently unavailable\./);

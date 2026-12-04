@@ -2805,7 +2805,7 @@
         "label": "Wellness Retreats",
         "optionIds": []
       },
-      "journey": "TOUR",
+      "journey": "TICKET",
       "action": "book",
       "status": "mapped"
     },
@@ -3883,8 +3883,8 @@
         "label": "Tailoring & Alterations",
         "optionIds": []
       },
-      "journey": "SERVICE",
-      "action": "request",
+      "journey": "PURCHASE",
+      "action": "buy",
       "status": "mapped"
     },
     {
@@ -4482,7 +4482,7 @@
         "label": "Pet Boarding & Daycare",
         "optionIds": []
       },
-      "journey": "REQUEST",
+      "journey": "SERVICE",
       "action": "request",
       "status": "mapped"
     },

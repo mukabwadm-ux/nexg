@@ -34,13 +34,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 describe('merchant booking route entry', () => {
-  it('keeps new merchant bookings with the existing source while Supabase work is active', async () => {
+  it('takes new merchant bookings in the engine even while old board work is open (owner, 2 Dec 2026)', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('BOOKING_ENGINE_URL', 'https://booking.example.test');
     vi.stubEnv('BOOKING_BRIDGE_SECRET', 'a'.repeat(32));
     const businessId = '12345678-1234-4234-8234-123456789abc';
     mock.identity.mockResolvedValue({ businessId, userId: 'user-1', role: 'owner' });
     mock.legacy.mockResolvedValue('legacy');
+    mock.forward.mockResolvedValue(Response.json({ booking: { id: 'bk1' } }, { status: 201 }));
     const response = await POST(
       new Request('https://merchant.test/api/merchant/booking/bookings', {
         method: 'POST',
@@ -48,9 +49,9 @@ describe('merchant booking route entry', () => {
       }),
       { params: { path: ['bookings'] } },
     );
-    expect(response.status).toBe(409);
-    expect(mock.legacy).toHaveBeenCalledWith({}, businessId);
-    expect(mock.forward).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(mock.legacy).not.toHaveBeenCalled();
+    expect(mock.forward).toHaveBeenCalled();
   });
   it('returns approval denial before any engine request or bootstrap', async () => {
     mock.identity.mockRejectedValue(new MerchantAccessError('Approval required.', 403));

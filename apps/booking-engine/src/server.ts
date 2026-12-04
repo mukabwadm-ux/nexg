@@ -19,6 +19,7 @@ import {
   platformDeparture,
   platformDriver,
   platformDriverLocation,
+  setDriver,
   platformOfferings,
   platformRemoveClosure,
   platformReschedule,
@@ -424,6 +425,13 @@ export function createBookingServer(engine: BookingEngine, secret: string) {
             availabilityOptions,
           ),
         );
+      // The business's calendar sets or clears a transfer's driver (gap 12, 3 Dec 2026).
+      const driver = path.match(/^\/v1\/bookings\/([^/]+)\/driver$/);
+      if (driver && req.method === 'PUT') {
+        const id = decodeURIComponent(driver[1]!);
+        await setDriver(engine, identity, id, await body(req), key);
+        return respond(res, 200, await engine.merchantBooking(identity, id));
+      }
       if (path === '/v1/bookings' && req.method === 'POST')
         return respond(res, 201, await engine.createBooking(identity, await body(req), key));
       const mutation = path.match(

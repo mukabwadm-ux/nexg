@@ -17,6 +17,7 @@ export function useBookingQuote({
   customerToken,
   occurrenceId,
   specialist,
+  ticketTypeId,
 }: {
   offering?: BookingOffering;
   start: string;
@@ -27,6 +28,8 @@ export function useBookingQuote({
   customerToken?: string;
   occurrenceId?: string;
   specialist?: SpecialistBookingInput | null;
+  /** The ticket type chosen, for an offering with ticket types (gap 10). */
+  ticketTypeId?: string;
 }) {
   const [result, setResult] = useState<{ key: string; quote: BookingQuote } | null>(null);
   const [checking, setChecking] = useState(false);
@@ -38,6 +41,7 @@ export function useBookingQuote({
     quantity?: number;
     occurrenceId?: string;
     specialist?: SpecialistBookingInput;
+    ticketTypeId?: string;
   } | null = null;
   const requestOnly =
     offering?.executionMode === 'request_capture' ||
@@ -81,7 +85,10 @@ export function useBookingQuote({
         ...(!nativeSpecialist && end ? { endTime: fromKenyaInput(end) } : {}),
         ...(nativeSpecialist && specialist ? { specialist } : {}),
         ...(occurrenceId ? { occurrenceId } : {}),
+        ...(ticketTypeId ? { ticketTypeId } : {}),
       };
+      // An offering with ticket types is priced only once one is chosen.
+      if (!bookingId && offering?.ticketTypes?.length && !ticketTypeId) body = null;
     }
   } catch {
     /* Native form validation and the booking action show invalid input. */

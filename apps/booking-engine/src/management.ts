@@ -226,11 +226,11 @@ export async function manageOffering(
       Object.assign(data.nexg, normalizePublicDetails(doc.nexg.model, data.nexg));
       for (const field of ['ticketTypes', 'rentalTerms', 'quoteRange'])
         if (input[field] === null) delete data.nexg[field];
-      // A quote is reserved against its range, so a quote offering keeps one (owner, 25 Nov 2026).
+      // A quote offering keeps its price range, shown to customers as a guide (owner, 2 Dec 2026).
       if (doc.nexg.model === 'REQUEST_QUOTE' && !data.nexg.quoteRange)
         throw new BookingError(
           422,
-          'Set the lowest and highest expected price. Customers reserve with half of the highest.',
+          'Set the lowest and highest expected price. Customers see it as a guide and pay your final price.',
           'quote_range_required',
         );
       integer(data.nexg.priceMinor, 'Price');

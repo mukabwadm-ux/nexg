@@ -114,6 +114,22 @@ export interface BookingOffering {
   transportIncluded?: boolean;
   withDriver?: boolean;
   occurrences?: BookingOccurrence[];
+  /** Ticket types the customer chooses from (price each), when the business set any. */
+  ticketTypes?: Array<{
+    id: string;
+    name: string;
+    priceMinor: number;
+    description?: string;
+    maxPerBooking?: number;
+  }>;
+  /** A rental's terms: its deposit and what it covers. */
+  rentalTerms?: {
+    depositMinor?: number;
+    minimumUnits?: number;
+    includedDistanceKm?: number;
+    pickupNote?: string;
+    terms?: string;
+  };
   paymentPolicyId?: string;
   changePolicyId?: string;
   policyVersion?: number;
@@ -142,6 +158,8 @@ export interface BookingRecord {
   quantityScale?: number;
   reservationFee?: ReservationFee;
   paymentState?: string;
+  /** Asked for nothing; the business prices it, then the customer pays in full (quotes, transfers). */
+  priceFirstQuote?: boolean;
   acceptedReservationFee?: Partial<ReservationFee>;
   acceptedPolicies?: { paymentPolicyId?: string; changePolicyId?: string; version?: number };
   paidMinor?: number;
@@ -186,7 +204,7 @@ export interface BookingRecord {
   };
   /** Why it was cancelled, as the business wrote it. */
   cancelReason?: string;
-  /** Who is coming, as the business set it through the API: never a phone number. */
+  /** Who is coming, as the business set it (calendar or API): never a phone number. */
   driver?: {
     firstName: string;
     vehicle: string;
@@ -226,6 +244,8 @@ export interface BookingQuote {
   quoteRange?: { minMinor: number; maxMinor: number; note?: string };
   finalMinor?: number;
   refundDueMinor?: number;
+  /** A rental's deposit, paid with it and refunded on return (gap 11). */
+  securityDepositMinor?: number;
 }
 
 export interface BookingOccurrence {

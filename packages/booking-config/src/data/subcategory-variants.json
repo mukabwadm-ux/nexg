@@ -682,8 +682,12 @@
       "subcategoryId": "holiday_honeymoon_packages",
       "name": "Holiday & Honeymoon Packages",
       "categoryId": "travel_tours",
-      "baseSubcategoryId": "travel_packages",
-      "specialtyNeeds": "Accepted itinerary/quote and third-party flight/accommodation confirmations; included flight never implies NEXG seat inventory."
+      "baseSubcategoryId": "luxury_safaris",
+      "specialtyNeeds": "Dated holiday and honeymoon packages with guest places, itinerary and stays; supplier availability is confirmed by the business.",
+      "vocabulary": {
+        "workSingular": "holiday booking",
+        "offeringSingular": "holiday package"
+      }
     },
     {
       "subcategoryId": "adventure_beach_holidays",
@@ -1209,9 +1213,13 @@
       "subcategoryId": "wellness_retreats",
       "name": "Wellness Retreats",
       "categoryId": "wellness",
-      "baseSubcategoryId": "travel_packages",
-      "specialtyNeeds": "Accepted itinerary/quote and third-party flight/accommodation confirmations; included flight never implies NEXG seat inventory.",
-      "group": "Wellness Programs"
+      "baseSubcategoryId": "workshops",
+      "specialtyNeeds": "Dated retreats with a set number of places, a programme and its facilitators.",
+      "group": "Wellness Programs",
+      "vocabulary": {
+        "workSingular": "retreat booking",
+        "offeringSingular": "retreat"
+      }
     },
     {
       "subcategoryId": "fitness_equipment",
@@ -1360,8 +1368,12 @@
       "subcategoryId": "yacht_charters",
       "name": "Yacht Charters",
       "categoryId": "premium_services",
-      "baseSubcategoryId": "travel_packages",
-      "specialtyNeeds": "Accepted itinerary/quote and third-party flight/accommodation confirmations; included flight never implies NEXG seat inventory."
+      "baseSubcategoryId": "car_rental",
+      "specialtyNeeds": "An individual yacht hired from an exact start to an exact end, with its crew, deposit and return condition.",
+      "vocabulary": {
+        "workSingular": "charter",
+        "offeringSingular": "yacht"
+      }
     },
     {
       "subcategoryId": "luxury_car_rentals",
@@ -1451,8 +1463,12 @@
       "subcategoryId": "tailoring_alterations",
       "name": "Tailoring & Alterations",
       "categoryId": "fashion_apparel",
-      "baseSubcategoryId": "dry_cleaning",
-      "specialtyNeeds": "Garment-type/item intake, processing turnaround and linked collection/return commitments under their actual capacity owners."
+      "baseSubcategoryId": "personalized_gifts",
+      "specialtyNeeds": "Made-to-measure and alteration work: agreed measurements and fittings, a due date and the tailor's capacity.",
+      "vocabulary": {
+        "workSingular": "tailoring job",
+        "offeringSingular": "tailoring service"
+      }
     },
     {
       "subcategoryId": "meat_poultry_seafood",
@@ -1745,8 +1761,12 @@
       "subcategoryId": "pet_boarding_daycare",
       "name": "Pet Boarding & Daycare",
       "categoryId": "pets",
-      "baseSubcategoryId": "reservations",
-      "specialtyNeeds": "Concierge request for a venue reservation; external venue acceptance/reference is needed before confirming it to the customer."
+      "baseSubcategoryId": "warehousing",
+      "specialtyNeeds": "Pets boarded or in daycare from a check-in to a pick-up, against the kennels or places free across those dates.",
+      "vocabulary": {
+        "workSingular": "boarding stay",
+        "offeringSingular": "boarding place"
+      }
     },
     {
       "subcategoryId": "pet_training",

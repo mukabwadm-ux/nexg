@@ -98,8 +98,8 @@ test('a service opens the one item sheet with the request step: a preferred day 
   for (const question of [/Preferred date/, /Preferred time/, /type="time"/, /Guests/, /Anything they should know\?/]) assert.match(fresh, question);
   assert.match(fresh, /KES\s*10,600/);
   assert.match(fresh, /Control Wellness confirms the time\./);
-  assert.match(fresh, /Requests stay on this device\. Sending them isn’t on the website yet\./);
-  assert.match(fresh, /<span class="item-sheet__label">Save request<\/span>/);
+  assert.match(fresh, /Sent to NexG, which confirms the price and time with the business./);
+  assert.match(fresh, /<span class="item-sheet__label">Send request<\/span>/);
   assert.doesNotMatch(fresh, /slot|availab|duration|minutes|therapist|Wellness vertical|demo|Order from/i);
   assert.doesNotMatch(fresh, /Remove<\/button>/);
 
@@ -118,7 +118,7 @@ test('a request saved before the one sheet still opens with everything the shopp
   kept.clear();
   writeShelf('store-control', { saved: [], requests: { 'item-a': request() } });
   const saved = dialogOf(renderToStaticMarkup(<MassageStorefront merchant={storeOf('wellness_massage', massage)} activeItem={massage[0]} onBack={noop} onSelectItem={noop} onCloseItem={noop} />));
-  assert.match(saved, /Saved on this device\. Nothing has been sent yet\./);
+  assert.match(saved, /Saved on this device./);
   assert.match(saved, /<span class="item-sheet__label">Saved<\/span>/);
   assert.match(saved, /value="14:30"/);
   assert.match(saved, /<output aria-live="polite">2<\/output>/);

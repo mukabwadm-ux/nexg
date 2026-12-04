@@ -27,6 +27,8 @@ export type SubcategoryVariant = {
   baseSubcategoryId: string;
   specialtyNeeds: string;
   group?: string;
+  /** Wording that replaces the base profile's for this subcategory (a tailor's "tailoring job"). */
+  vocabulary?: { workSingular?: string; offeringSingular?: string };
   /** Booking questions the base profile lacks, asked as well (the Adult Section's age check). */
   extraQuestionIds?: string[];
 };

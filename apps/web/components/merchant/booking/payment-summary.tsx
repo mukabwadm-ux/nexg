@@ -39,6 +39,12 @@ export function PaymentSummary({ booking }: { booking: BookingRecord }) {
             <dd>{money(dueNow)}</dd>
           </div>
         ) : null}
+        {booking.pricing?.securityDepositMinor ? (
+          <div className="flex justify-between gap-3">
+            <dt>Deposit, refunded on return</dt>
+            <dd>{money(booking.pricing.securityDepositMinor)}</dd>
+          </div>
+        ) : null}
         <div className="flex justify-between gap-3">
           <dt>Outstanding balance</dt>
           <dd>{money(Math.max(0, total - paid))}</dd>
@@ -52,7 +58,7 @@ export function PaymentSummary({ booking }: { booking: BookingRecord }) {
       {booking.paymentState === 'awaiting_payment' &&
       ['held', 'pending'].includes(booking.status) ? (
         <p className="text-muted text-xs leading-relaxed">
-          Arrange payment with the merchant. Payment evidence and confirmation are separate steps.
+          Pay online through NexG to confirm it.
           {booking.status === 'held' ? ' The time is reserved only until the hold expires.' : ''}
         </p>
       ) : null}

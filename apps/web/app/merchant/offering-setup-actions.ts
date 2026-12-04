@@ -8,6 +8,7 @@ import {
   merchantActionClient,
   type WorkspaceSetupLoadFailure,
 } from '@/lib/merchant-action-access';
+import { linkOfferingToEngine } from '@/lib/booking/publish-to-engine';
 import { merchantCatalogueRows } from '@/lib/merchant-catalogue-rows';
 import { syncOfferingPhoto } from '@/lib/offering-photo-sync';
 import {
@@ -196,7 +197,7 @@ export async function loadSetupOfferings(): Promise<
 export async function saveSetupOfferingPublication(
   input: Offering,
   publish: boolean,
-): Promise<{ ok: true; item: Offering } | { ok: false; message: string }> {
+): Promise<{ ok: true; item: Offering; note?: string } | { ok: false; message: string }> {
   try {
     const { client, merchantId } = await merchantActionClient({ access: 'workspace-setup' });
     const profile = profiles.find((entry) => entry.id === input.profileId);
@@ -224,10 +225,27 @@ export async function saveSetupOfferingPublication(
 
     if (wasLive && !(await setAvailable(false)))
       return { ok: false, message: 'Could not update this offering. Please try again.' };
-    const saved = await saveSetupOffering({ ...input, publication: 'draft' });
+    let saved = await saveSetupOffering({ ...input, publication: 'draft' });
     if (!saved.ok) {
       if (wasLive) await setAvailable(true);
       return saved;
+    }
+    /* Gap 7 (3 Dec 2026): a booked offering gets its booking engine offering on publish, linked
+       while the item is still hidden, so it goes live already bookable. The engine never blocks
+       publishing: without it, the item is published and the note says so. */
+    let note: string | undefined;
+    if (publish && !saved.item.bookingOfferingId) {
+      const link = await linkOfferingToEngine(saved.item);
+      if (link.linked) {
+        const relinked = await saveSetupOffering({
+          ...saved.item,
+          bookingOfferingId: link.offeringId,
+          publication: 'draft',
+        });
+        if (relinked.ok) saved = relinked;
+      } else if (link.reason === 'failed') {
+        note = `Published. Its booking could not be set up yet${link.message ? ` (${link.message})` : ''}; finish it in Calendar.`;
+      }
     }
     if (publish && !(await setAvailable(true)))
       return {
@@ -239,7 +257,20 @@ export async function saveSetupOfferingPublication(
     revalidatePath('/merchant/offerings');
     return {
       ok: true,
-      item: { ...saved.item, publication: publish ? 'published' : 'draft' },
+      item: {
+        ...saved.item,
+        publication: publish ? 'published' : 'draft',
+        /* The editor shows an offering's history: the note lands there too. */
+        ...(note
+          ? {
+              history: [
+                { at: new Date().toISOString(), action: note, version: saved.item.version },
+                ...saved.item.history,
+              ],
+            }
+          : {}),
+      },
+      ...(note ? { note } : {}),
     };
   } catch {
     return { ok: false, message: 'Could not save this offering. Your changes are still open.' };

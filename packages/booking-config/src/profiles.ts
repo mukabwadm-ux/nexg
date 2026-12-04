@@ -21,6 +21,7 @@ const profiles = withSubcategoryVariants(
     subcategoryId: variant.subcategoryId,
     name: variant.name,
     specialtyNeeds: variant.specialtyNeeds,
+    ...(variant.vocabulary ? { vocabulary: { ...base.vocabulary, ...variant.vocabulary } } : {}),
   }),
 );
 export function listBookingProfiles(): BookingProfileSummary[] {

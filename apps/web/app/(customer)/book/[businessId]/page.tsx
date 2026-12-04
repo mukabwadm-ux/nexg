@@ -21,12 +21,25 @@ export default async function CustomerBookingPage({
   searchParams,
 }: {
   params: { businessId: string };
-  searchParams?: { resource?: string };
+  searchParams?: { resource?: string; offering?: string; item?: string };
 }) {
+  /* A Discovery item's engine offering and the item itself (gap 5). */
+  const offering = /^[A-Za-z0-9_-]{1,128}$/.test(searchParams?.offering ?? '')
+    ? searchParams!.offering
+    : undefined;
+  const item = /^[0-9a-f-]{36}$/i.test(searchParams?.item ?? '') ? searchParams!.item : undefined;
   const useEngine =
     !searchParams?.resource && bookingEngineEnabledForMerchant(params.businessId, process.env);
   if (useEngine && process.env.NODE_ENV !== 'production') {
-    return <CustomerBooking businessId={params.businessId} />;
+    const { data } = await createClient().auth.getUser();
+    return (
+      <CustomerBooking
+        businessId={params.businessId}
+        signedIn={Boolean(data.user)}
+        initialOfferingId={offering}
+        catalogueItemId={item}
+      />
+    );
   }
   if (!/^[0-9a-f-]{36}$/i.test(params.businessId)) notFound();
 
@@ -50,8 +63,18 @@ export default async function CustomerBookingPage({
   if (!merchant?.id || !merchant.trading_name) notFound();
 
   const resources = (rows ?? []) as unknown as PublicResource[];
-  if (useEngine && !resourceError && rows && resources.length === 0) {
-    return <CustomerBooking businessId={merchant.id} />;
+  // The engine takes every booking once it is on for this business (owner, 2 Dec 2026); the old
+  // form serves only businesses without it, or an old ?resource= link.
+  void resourceError;
+  if (useEngine) {
+    return (
+      <CustomerBooking
+        businessId={merchant.id}
+        signedIn={Boolean(auth.user)}
+        initialOfferingId={offering}
+        catalogueItemId={item}
+      />
+    );
   }
   const user = auth.user && !auth.user.is_anonymous ? auth.user : null;
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;

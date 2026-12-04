@@ -3,7 +3,9 @@ import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
+import { sameOriginMutation } from '@/lib/booking/bridge';
 import { customerApiClient } from '@/lib/supabase/customer-api';
+import { createClient as cookieClient } from '@/lib/supabase/server';
 
 import { connectorRegistry } from './registry';
 import { cinemaServerDb } from './server-db';
@@ -76,16 +78,26 @@ const noServer: Rpc = async () => {
 };
 
 async function caller(request: Request, server = true): Promise<Caller | Response> {
-  const token = /^Bearer ([\w.-]{1,4096})$/i.exec(request.headers.get('authorization') ?? '')?.[1];
-  if (!token) return signIn();
+  const header = request.headers.get('authorization');
+  const token = /^Bearer ([\w.-]{1,4096})$/i.exec(header ?? '')?.[1];
+  if (header && !token) return signIn();
+  /* An app sends its session as a bearer token; the website's own pages (Discovery's seat
+     sheet, gap 14) send their session cookie, and change things only from this site. */
+  if (!token && !['GET', 'HEAD'].includes(request.method) && !sameOriginMutation(request))
+    return problem(403, 'ORIGIN_MISMATCH', 'Book seats from the NexG website or app.');
   const db = server ? cinemaServerDb() : noServer;
   if (!db) return unavailable();
-  const client = customerApiClient(token);
+  const client = token
+    ? customerApiClient(token)
+    : (cookieClient() as unknown as ReturnType<typeof customerApiClient>);
   const {
     data: { user },
     error,
-  } = await client.auth.getUser(token);
-  if (error) return [400, 401, 403].includes(error.status ?? 0) ? signIn() : unavailable();
+  } = token ? await client.auth.getUser(token) : await client.auth.getUser();
+  if (error) {
+    if (!token && error.name === 'AuthSessionMissingError') return signIn();
+    return [400, 401, 403].includes(error.status ?? 0) ? signIn() : unavailable();
+  }
   if (!user) return signIn();
   return { userId: user.id, user: asRpc(client), db };
 }

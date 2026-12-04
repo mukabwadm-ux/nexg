@@ -12,6 +12,7 @@ import {
 import { SignOut } from '@/components/partner/sign-out';
 import { BusinessSwitcher } from '@/components/merchant/workspace/business-switcher';
 import { listBusinesses } from '@/lib/current-business';
+import { loadMerchantShape } from '@/lib/merchant-shape-load';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
@@ -93,9 +94,14 @@ export default async function MerchantLayout({ children }: { children: React.Rea
   ) : null;
 
   if (me.access.state !== 'legacy') {
+    /* Engine bookings live under Availability; the old board shows only while it is still used. */
+    const shape = me.access.operations
+      ? await loadMerchantShape(createClient(), me.id, m.orders_open ?? 0)
+      : null;
     const destinations: MerchantWorkspaceNavItem[] = [
       { label: 'Home', href: '/merchant' },
       { label: 'Work', href: '/merchant/work' },
+      ...(shape?.bookings ? [{ label: 'Bookings' as const, href: '/merchant/bookings' }] : []),
       { label: 'Offerings', href: '/merchant/offerings' },
       { label: 'Availability', href: '/merchant/availability' },
       { label: 'Business', href: '/merchant/business' },
