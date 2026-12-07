@@ -4344,6 +4344,156 @@ export type Database = {
           },
         ];
       };
+      api_live_access: {
+        Row: {
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          merchant_id: string;
+          request_note: string | null;
+          requested_at: string;
+          requested_by: string | null;
+          state: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          merchant_id: string;
+          request_note?: string | null;
+          requested_at?: string;
+          requested_by?: string | null;
+          state: string;
+          updated_at?: string;
+        };
+        Update: {
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          merchant_id?: string;
+          request_note?: string | null;
+          requested_at?: string;
+          requested_by?: string | null;
+          state?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'api_live_access_decided_by_fkey';
+            columns: ['decided_by'];
+            isOneToOne: false;
+            referencedRelation: 'staff_user';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'console_merchant_deactivated_v';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'console_merchant_deleted_v';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'console_merchant_directory_v';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'dispatch_merchant_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'fin_merchant_take_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'finance_merchant_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'merchant';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'merchant_dashboard_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'merchant_home_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'merchant_public';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'merchant_review_stats_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'merchant_settings_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'merchant_setup_progress_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'merchant_traits_public';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'api_live_access_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: true;
+            referencedRelation: 'merchant_week_money_v';
+            referencedColumns: ['merchant_id'];
+          },
+        ];
+      };
       api_rate_bucket: {
         Row: {
           principal: string;
@@ -67479,6 +67629,8 @@ export type Database = {
         }[];
       };
       fn_api_key_spend: { Args: { p_key_id: string; p_limit: number }; Returns: boolean };
+      fn_api_live_access_object: { Args: { p_merchant_id: string }; Returns: Json };
+      fn_api_order_lines: { Args: { p_order_id: string }; Returns: Json };
       fn_api_order_object: { Args: { p_order_id: string }; Returns: Json };
       fn_api_request_spend: {
         Args: { p_anonymous_ip?: string; p_operation?: string; p_raw_key?: string };
@@ -68730,6 +68882,29 @@ export type Database = {
         Returns: boolean;
       };
       fn_order_lateness: { Args: { p_delivered: string; p_promised: string }; Returns: number };
+      fn_order_merchant_decline: {
+        Args: {
+          p_actor_id: string;
+          p_actor_label?: string;
+          p_actor_type: Database['public']['Enums']['actor_type'];
+          p_audit?: Json;
+          p_note: string;
+          p_order_id: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      fn_order_merchant_step: {
+        Args: {
+          p_actor_id: string;
+          p_actor_label?: string;
+          p_actor_type: Database['public']['Enums']['actor_type'];
+          p_audit?: Json;
+          p_order_id: string;
+          p_step: string;
+        };
+        Returns: Json;
+      };
       fn_order_money_scope: { Args: { p_order_id: string }; Returns: string };
       fn_order_needs_action: { Args: { p_order_id: string }; Returns: string[] };
       fn_order_reference: { Args: Record<PropertyKey, never>; Returns: string };
@@ -69536,6 +69711,16 @@ export type Database = {
       rpc_api_connection_test: { Args: { p_id: string }; Returns: string };
       rpc_api_connection_test_result: { Args: { p_test_id: string }; Returns: Json };
       rpc_api_key_revoke: { Args: { p_key_id: string; p_reason?: string }; Returns: boolean };
+      rpc_api_live_access: { Args: { p_merchant_id?: string }; Returns: Json };
+      rpc_api_live_access_decide: {
+        Args: { p_confirm: boolean; p_merchant_id: string; p_note?: string };
+        Returns: Json;
+      };
+      rpc_api_live_access_request: {
+        Args: { p_merchant_id: string; p_note?: string };
+        Returns: Json;
+      };
+      rpc_api_live_access_staff: { Args: Record<PropertyKey, never>; Returns: Json };
       rpc_api_overview: { Args: Record<PropertyKey, never>; Returns: Json };
       rpc_api_reservation_events_ingest: { Args: { p_events: Json }; Returns: Json };
       rpc_api_test_order_move: { Args: { p_order_id: string; p_status: string }; Returns: Json };
@@ -76094,6 +76279,16 @@ export type Database = {
       };
       rpc_order_status_api_test: {
         Args: { p_api_key: string; p_order_id: string; p_status: string };
+        Returns: Json;
+      };
+      rpc_order_step_api: {
+        Args: {
+          p_api_key: string;
+          p_note?: string;
+          p_order_id: string;
+          p_reason?: string;
+          p_step: string;
+        };
         Returns: Json;
       };
       rpc_outbox_due: {

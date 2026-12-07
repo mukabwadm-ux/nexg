@@ -19,8 +19,9 @@ import type { Database } from '@nexg/db';
  *
  * A key is live or test. A test key starts `nexg_test_`, books in the
  * sandbox (never a real order) and has a rate-limit bucket of its own.
- * Booking (`merchant_write`) is offered on test keys only: who may book
- * for real, on account, is NexG's decision, not a checkbox. Updating the
+ * Making changes (`merchant_write`) on a live key needs NexG to have
+ * confirmed the merchant's connection (the owner asks in the merchant
+ * portal; NexG confirms in Admin). Test keys make changes in the sandbox. Updating the
  * catalogue (`catalogue_write`) is the merchant's own business, so an owner
  * may put it on a live key.
  */
@@ -34,6 +35,9 @@ const RequestSchema = z.object({
   rate_limit: z.number().int().min(10).max(600).default(60),
   environment: z.enum(['live', 'test']).default('live'),
 });
+
+const LIVE_CHANGES_NEED_NEXG =
+  'NexG confirms your connection before a live key can make changes. Your business owner asks NexG to go live in the merchant portal: Settings, API and webhooks. Test keys make changes in the sandbox meanwhile.';
 
 export interface IssuedKey {
   rawKey: string;
@@ -100,15 +104,25 @@ export async function issueApiKey(formData: FormData): Promise<IssueResult> {
   const { scopes, merchant_id, rate_limit, environment } = parsed.data;
 
   /*
-   * A live key that books makes real orders, charged to the merchant's
-   * account. NexG enables that; the console offers booking on test keys.
+   * A live key that makes changes (books on account, starts, readies and
+   * declines customer orders, accepts and steps bookings) needs NexG to have
+   * confirmed the merchant's connection. The database refuses it too
+   * (fn_api_key_issue, 20270391000100); asking first gives a clear answer.
    */
   if (environment === 'live' && scopes.includes('merchant_write')) {
-    return {
-      ok: false,
-      message: 'Booking is offered on test keys. Ask NexG to book for real.',
-      fields: { scopes: 'Booking needs a test key.' },
-    };
+    const { data: access } = merchant_id
+      ? await supabase.rpc('rpc_api_live_access', { p_merchant_id: merchant_id })
+      : { data: null };
+    const state = Array.isArray(access)
+      ? (access[0] as { state?: string } | undefined)?.state
+      : undefined;
+    if (state !== 'confirmed') {
+      return {
+        ok: false,
+        message: LIVE_CHANGES_NEED_NEXG,
+        fields: { scopes: 'Making changes with a live key needs NexG’s confirmation.' },
+      };
+    }
   }
 
   /*
@@ -159,7 +173,7 @@ export async function issueApiKey(formData: FormData): Promise<IssueResult> {
       rpc: (
         name: string,
         args: Record<string, unknown>,
-      ) => Promise<{ data: unknown; error: { message: string } | null }>;
+      ) => Promise<{ data: unknown; error: { message: string; hint?: string } | null }>;
     }
   ).rpc('fn_api_key_issue', {
     p_merchant_id: merchant_id,
@@ -174,6 +188,9 @@ export async function issueApiKey(formData: FormData): Promise<IssueResult> {
   });
 
   if (error) {
+    if (error.hint === 'live_access_required') {
+      return { ok: false, message: LIVE_CHANGES_NEED_NEXG };
+    }
     return { ok: false, message: error.message };
   }
 

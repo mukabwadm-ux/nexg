@@ -43,31 +43,31 @@ function explorerExamples(): ExplorerExample[] {
 
 const AUDIENCES = [
   {
-    name: 'Merchants',
+    name: 'Businesses on NexG',
     today:
-      'Read your orders into your own system, get order events pushed to you, and show your NexG catalogue on your website.',
-    soon: 'Change and cancel bookings by API, and every kind of booking in one list.',
+      'Run your NexG orders and bookings from your own till, POS, ERP or booking system: events as they happen, the merchant portal’s own steps, and prices and stock kept in step.',
+    next: 'Every category and subcategory on NexG has its guide.',
     href: '/docs/merchants',
   },
   {
     name: 'Partners and developers',
     today:
-      'Build on live merchants and catalogues, delivery zones and delivery checks, experiences and bookable services, and try bookings with test keys.',
-    soon: 'Availability for every kind of booking, and OAuth for third-party apps.',
+      'Build on live merchants and catalogues, delivery zones and delivery checks, experiences and bookable services, and practise in the sandbox with test keys.',
+    next: 'A developer building for a business works with the key its owner issues.',
     href: '/docs/quickstart',
+  },
+  {
+    name: 'Hotels, tours and stays',
+    today:
+      'Book NexG airport transfers, couriers and venues for your guests from your own system, and follow each one as it goes.',
+    next: 'Priced by NexG and charged to your account.',
+    href: '/docs/guides/book-services',
   },
   {
     name: 'Banks and payment providers',
     today: 'Collections at checkout with signed webhooks, tested against the NexG Sandbox Bank.',
-    soon: 'The first live bank connection.',
+    next: 'The first live bank connection follows NexG Finance’s approval.',
     href: '/docs/bank-transfers',
-  },
-  {
-    name: 'Hotels and stays',
-    today:
-      'Show guests what NexG offers in your city: merchants and their menus, where NexG delivers, and what is on.',
-    soon: 'Airport transfers and couriers booked for guests from your system.',
-    href: '/docs/connecting-systems',
   },
 ];
 
@@ -132,23 +132,23 @@ export default function HomePage() {
               Connect your business to NexG.
             </h1>
             <p className="mt-6 max-w-[38rem] text-lg leading-8 text-white/75">
-              Read the merchants, catalogues, delivery zones and events on nexgapp.com, and your own
-              orders, as JSON over HTTPS. Banks send signed payment events back to NexG, in sandbox
-              today, so both sides keep the same record.
+              Run your NexG orders and bookings from your own till, POS, ERP or booking system,
+              whatever your business sells. Hear about each one as it happens, take the same steps
+              as your merchant portal, and keep prices and stock in step, as JSON over HTTPS.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
-                href="/docs/quickstart"
+                href="/docs/merchants"
                 className="bg-gold text-ink hover:bg-gold/90 focus-visible:ring-offset-ink inline-flex h-12 items-center gap-2 rounded-full px-6 text-sm font-extrabold transition-colors duration-150"
               >
-                Start with the quickstart
+                Find the guide for your business
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
-                href="/docs/reference"
+                href="/docs/going-live"
                 className="focus-visible:ring-offset-ink inline-flex h-12 items-center rounded-full border border-white/20 px-6 text-sm font-bold text-white transition-colors duration-150 hover:bg-white/[0.08]"
               >
-                API reference
+                From portal to live
               </Link>
             </div>
             <div className="mt-10 flex max-w-[30rem] items-center gap-3 rounded-lg border border-white/10 py-1.5 pl-4 pr-1.5">
@@ -179,15 +179,15 @@ export default function HomePage() {
               One API, four kinds of partner
             </h2>
             <p className="text-muted mt-4 text-base leading-7">
-              What each can do today, and what is designed and coming. Nothing marked coming soon
-              works yet; the{' '}
+              What each can do today. A business connects once it is on NexG with its merchant
+              portal, and NexG confirms before its system makes live changes. The{' '}
               <Link
                 href="/docs/changelog"
                 className="text-ink decoration-gold font-semibold underline decoration-2 underline-offset-4"
               >
                 changelog
               </Link>{' '}
-              says when it does.
+              says what is new.
             </p>
           </div>
           <ul className="divide-border border-border divide-y border-y">
@@ -199,13 +199,9 @@ export default function HomePage() {
                 >
                   <span className="text-ink text-lg font-extrabold">{audience.name}</span>
                   <span className="min-w-0">
-                    <span className="text-muted block text-sm leading-6">
-                      <span className="text-ink font-bold">Today. </span>
-                      {audience.today}
-                    </span>
-                    <span className="text-muted mt-1 block text-sm leading-6">
-                      <span className="text-ink font-bold">Coming soon. </span>
-                      {audience.soon}
+                    <span className="text-muted block text-sm leading-6">{audience.today}</span>
+                    <span className="text-muted-light mt-1 block text-sm leading-6">
+                      {audience.next}
                     </span>
                   </span>
                   <ChevronRight
@@ -265,8 +261,8 @@ export default function HomePage() {
           </Link>
         </div>
         <p className="text-muted mt-3 max-w-[40rem] text-base leading-7">
-          Every endpoint on api.nexgapp.com today is a read, so trying them changes nothing. Writes
-          are listed as they are designed, marked coming soon until they ship.
+          Reads change nothing, so try them freely. Everything that changes an order or booking runs
+          in the sandbox with a test key, and live only after NexG confirms your connection.
         </p>
         <ul className="divide-border border-border bg-surface mt-8 divide-y rounded-xl border">
           {ENDPOINTS.map((endpoint) => (

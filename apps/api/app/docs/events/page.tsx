@@ -121,8 +121,8 @@ export default function EventsPage() {
         ]}
       />
       <P>
-        Ignore types you do not know: new ones are added without notice, and an unknown type is
-        not an error.
+        Ignore types you do not know: new ones are added without notice, and an unknown type is not
+        an error.
       </P>
       <P>
         Reservation events go to live endpoints and carry the reservation&apos;s summary: what,
@@ -143,9 +143,9 @@ export default function EventsPage() {
       <H2 id="event">An event</H2>
       <P>
         Every event has an <C>id</C> that stays the same on every retry, a <C>type</C>, the{' '}
-        <C>environment</C> it belongs to, and <C>data</C>. A booking in an event is the same
-        object <A href="/docs/reference/get-order">GET /v1/orders/{'{id}'}</A> returns, so one
-        parser reads both.
+        <C>environment</C> it belongs to, and <C>data</C>. A booking in an event is the same object{' '}
+        <A href="/docs/reference/get-order">GET /v1/orders/{'{id}'}</A> returns, so one parser reads
+        both.
       </P>
       <CodeBlock className="mt-6" code={EVENT_REQUEST} language="http" title="Request" maxHeight />
       <CodeBlock
@@ -166,7 +166,11 @@ export default function EventsPage() {
         head={['Status', 'Meaning', 'Stages today']}
         rows={[
           [<C key="s">requested</C>, 'Placed, not yet accepted.', 'placed'],
-          [<C key="s">confirmed</C>, 'Accepted and being got ready.', 'confirmed, preparing, ready'],
+          [
+            <C key="s">confirmed</C>,
+            'Accepted and being got ready.',
+            'confirmed, preparing, ready',
+          ],
           [<C key="s">in_progress</C>, 'Under way.', 'picked_up, arriving'],
           [
             <C key="s">completed</C>,
@@ -178,8 +182,8 @@ export default function EventsPage() {
       />
       <P>
         Every stage change sends exactly one event: <C>booking.status_changed</C> when the status
-        changes too, <C>booking.stage_changed</C> when it does not. If you only act on statuses,
-        you can ignore <C>booking.stage_changed</C>.
+        changes too, <C>booking.stage_changed</C> when it does not. If you only act on statuses, you
+        can ignore <C>booking.stage_changed</C>.
       </P>
 
       <H2 id="verifying">Verifying</H2>
@@ -212,9 +216,9 @@ export default function EventsPage() {
 
       <H2 id="answering">Answering and retries</H2>
       <P>
-        Answer with any 2xx within 10 seconds, before doing slow work: store the event, answer,
-        then process it. Anything else, an error, or no answer in time, and NexG tries again after
-        1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 12 hours and 24 hours. After eight
+        Answer with any 2xx within 10 seconds, before doing slow work: store the event, answer, then
+        process it. Anything else, an error, or no answer in time, and NexG tries again after 1
+        minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 12 hours and 24 hours. After eight
         attempts, about two days, the delivery is marked failed. The console lists each
         endpoint&apos;s recent deliveries with the answer it gave.
       </P>
@@ -241,19 +245,19 @@ export default function EventsPage() {
       <H2 id="testing">Testing</H2>
       <List>
         <li>
-          Press <Strong>Send test event</Strong> in the console to post a <C>ping</C> to an
-          endpoint and check your signature code.
+          Press <Strong>Send test event</Strong> in the console to post a <C>ping</C> to an endpoint
+          and check your signature code.
         </li>
         <li>
           With a test endpoint, book with a test key: the sandbox booking sends{' '}
           <C>booking.created</C> to your test endpoints, never to live ones.
         </li>
         <li>
-          Then <A href="/docs/environments#moving-test-bookings">move the test booking</A> by
-          status or by stage, and give a test ride or courier a test rider. Each move sends{' '}
+          Then <A href="/docs/environments#moving-test-bookings">move the test booking</A> by status
+          or by stage, and give a test ride or courier a test rider. Each move sends{' '}
           <C>booking.status_changed</C> or <C>booking.stage_changed</C>, and a rider{' '}
-          <C>booking.rider_assigned</C>. The console&apos;s <Strong>Test bookings</Strong> card
-          does all of it without code.
+          <C>booking.rider_assigned</C>. The console&apos;s <Strong>Test bookings</Strong> card does
+          all of it without code.
         </li>
         <li>Never use a live endpoint&apos;s secret in a test, or the other way round.</li>
       </List>

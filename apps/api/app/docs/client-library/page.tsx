@@ -86,14 +86,14 @@ export default function ClientLibraryPage() {
         { id: 'install', label: 'Installing' },
         { id: 'calls', label: 'Calls' },
         { id: 'errors', label: 'Errors and retries' },
-        { id: 'events', label: 'Order events' },
+        { id: 'events', label: 'Events' },
         { id: 'testing', label: 'Testing' },
       ]}
     >
       <P>
         <C>@nexg-org/api-client</C> is NexG&apos;s TypeScript client: a typed method for every
         endpoint, the retries and idempotency keys every integration needs, and the signature check
-        for the order events NexG posts to you. It has no dependencies.
+        for the events NexG posts to you. It has no dependencies.
       </P>
 
       <H2 id="install">Installing</H2>
@@ -138,18 +138,20 @@ export default function ClientLibraryPage() {
         <li>
           after a <C>5xx</C>, a dropped connection or a timeout, with backoff, but only where{' '}
           <A href="/docs/idempotency">sending again is safe</A>: reads, the delivery check,
-          catalogue changes, cancellations (<C>orders.cancel</C>), and bookings, whose <C>Idempotency-Key</C> stays the same across
+          catalogue changes, cancellations (<C>orders.cancel</C>), the steps on a customer’s order (
+          <C>orders.start</C>, <C>ready</C> and <C>decline</C>, which answer <C>changed: false</C>{' '}
+          the second time), and bookings, whose <C>Idempotency-Key</C> stays the same across
           retries. Pass your own key to <C>orders.create</C>, kept with your booking, so a retry
           after a crash is safe too.
         </li>
       </List>
 
-      <H2 id="events">Order events</H2>
+      <H2 id="events">Events</H2>
       <P>
-        <C>verifyWebhook</C> checks the <C>NexG-Signature</C> of an{' '}
-        <A href="/docs/events">order event</A> in constant time, refuses one signed more than five
-        minutes from your clock, and returns the event. It throws <C>NexgWebhookError</C>, with a{' '}
-        <C>reason</C>, when the event is not NexG&apos;s: answer 400 and do not act on it.
+        <C>verifyWebhook</C> checks the <C>NexG-Signature</C> of an <A href="/docs/events">event</A>{' '}
+        in constant time, refuses one signed more than five minutes from your clock, and returns the
+        event. It throws <C>NexgWebhookError</C>, with a <C>reason</C>, when the event is not
+        NexG&apos;s: answer 400 and do not act on it.
       </P>
       <CodeBlock
         className="mt-6"

@@ -28,6 +28,9 @@ export const V1_ROUTES: readonly V1Route[] = [
   { path: '/v1/offerings/{id}', methods: ['PATCH'] },
   { path: '/v1/offerings/{id}/departures', methods: ['POST'] },
   { path: '/v1/orders/{id}/cancel', methods: ['POST'] },
+  { path: '/v1/orders/{id}/decline', methods: ['POST'] },
+  { path: '/v1/orders/{id}/ready', methods: ['POST'] },
+  { path: '/v1/orders/{id}/start', methods: ['POST'] },
   { path: '/v1/reservations', methods: ['GET', 'POST'] },
   // Before /v1/reservations/{id}: the first route that matches a path answers it.
   { path: '/v1/reservations/check-in', methods: ['POST'] },
@@ -40,6 +43,7 @@ export const V1_ROUTES: readonly V1Route[] = [
   { path: '/v1/reservations/{id}/driver/location', methods: ['PUT'] },
   { path: '/v1/reservations/{id}/reschedule', methods: ['POST'] },
   { path: '/v1/reservations/{id}/start', methods: ['POST'] },
+  { path: '/v1/reservations/{id}/steps', methods: ['POST'] },
   { path: '/v1/resources', methods: ['GET', 'POST'] },
   { path: '/v1/resources/{id}/closures', methods: ['POST'] },
   { path: '/v1/resources/{id}/closures/{closure_id}', methods: ['DELETE'] },

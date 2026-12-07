@@ -15,7 +15,10 @@ import {
   connectPaybill,
 } from '@/app/settings/api-actions';
 
+import type { LiveAccessRow } from '@/lib/api-live-access';
+
 import { type AdminApiKey, ApiKeysSection } from './api-keys';
+import { ApiLiveAccessWaiting } from './api-live-access';
 import { type IntegrationRow, Pill, STATUS_LABEL, STATUS_TONE, Tile } from './shared';
 
 export interface ApiConnectionRow {
@@ -154,6 +157,7 @@ export function ApiTab({
   integrations,
   overview,
   keys,
+  liveAccess,
 }: {
   connections: ApiConnectionRow[];
   tests: ApiTestRow[];
@@ -164,6 +168,12 @@ export function ApiTab({
   overview: ApiOverview | null;
   /** Every API key; null when they could not be read; left out, the list is not shown. */
   keys?: AdminApiKey[] | null;
+  /**
+   * Requests to go live with the API (rpc_api_live_access_staff); null when
+   * they could not be read; left out (not super_admin or merchant_ops), the
+   * list is not shown.
+   */
+  liveAccess?: LiveAccessRow[] | null;
 }) {
   const [adding, setAdding] = React.useState<'sandbox' | 'live' | null>(null);
   const byId = new Map(connections.map((c) => [c.id, c]));
@@ -186,6 +196,8 @@ export function ApiTab({
         <IntegrationsSection integrations={integrations} />
         <WebhooksSection origins={origins} overview={overview} />
       </div>
+
+      {liveAccess !== undefined && <ApiLiveAccessWaiting rows={liveAccess} />}
 
       {keys !== undefined && (
         <ApiKeysSection keys={keys} consoleUrl={`${origins.api}/developers`} />
@@ -1117,7 +1129,9 @@ function ApiDocs({ origins }: { origins: ApiOrigins }) {
       </div>
       <p className={p}>
         It does not expose guests&apos; personal details, payments, payouts or other merchants&apos;
-        orders, and there are no write endpoints for API keys yet.
+        orders. A merchant&apos;s live keys can make changes (start, ready and decline orders,
+        accept and price bookings, book NexG services) only once NexG confirms the connection, on
+        the merchant&apos;s page under Live API connection.
       </p>
 
       <h4 className={h}>How NexG connects to other systems</h4>

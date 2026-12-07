@@ -43,26 +43,31 @@ const { booking } = await nexg.orders.create(
   { idempotencyKey: myBooking.id },
 );
 
-// Every order, page after page.
-for await (const order of nexg.orders.listAll()) console.log(order.reference, order.status);
+// Every order, page after page, with its lines and your own codes.
+for await (const order of nexg.orders.listAll()) console.log(order.reference, order.items);
+
+// Your till takes a customer's order through the portal's steps.
+// orderId is the order_id from booking.created or orders.list.
+await nexg.orders.start(orderId);
+await nexg.orders.ready(orderId); // for a delivery, NexG starts finding a rider
 ```
 
 Every method returns the `data` of the answer, typed as the [reference](https://api.nexgapp.com/docs/reference) documents it. The types in `src/types.ts` are generated from `@nexg/contracts`, the schemas the API itself uses, as plain TypeScript, so the package needs neither the contracts nor zod. `src/types.test.ts` fails the type check when they no longer match; `pnpm --filter @nexg-org/api-client generate` writes them again.
 
-| Group          | Methods                                                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `merchants`    | `list`, `listAll`, `get`                                                                                                                            |
-| `catalogue`    | `list`, `update`, `updateMany`                                                                                                                      |
-| `zones`        | `list`                                                                                                                                              |
-| `delivery`     | `check`                                                                                                                                             |
-| `experiences`  | `list`, `listAll`                                                                                                                                   |
-| `services`     | `list`                                                                                                                                              |
-| `orders`       | `list`, `listAll`, `get`, `create`, `cancel`                                                                                                        |
-| `reservations` | `list`, `listAll`, `get`, `create`, `checkIn`, `accept`, `decline`, `reschedule`, `start`, `complete`, `cancel`, `setDriver`, `shareDriverLocation` |
-| `offerings`    | `list`, `create`, `update`, `saveDeparture`                                                                                                         |
-| `resources`    | `list`, `create`, `close`, `reopen`                                                                                                                 |
-| `sandbox`      | `moveOrder`, `assignRider`, `createReservation`, `moveReservation` (test keys only)                                                                 |
-| —              | `request(method, path, options)` for anything not named above                                                                                       |
+| Group          | Methods                                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `merchants`    | `list`, `listAll`, `get`                                                                                                                                    |
+| `catalogue`    | `list`, `update`, `updateMany`                                                                                                                              |
+| `zones`        | `list`                                                                                                                                                      |
+| `delivery`     | `check`                                                                                                                                                     |
+| `experiences`  | `list`, `listAll`                                                                                                                                           |
+| `services`     | `list`                                                                                                                                                      |
+| `orders`       | `list`, `listAll`, `get`, `create`, `cancel`, `start`, `ready`, `decline`                                                                                   |
+| `reservations` | `list`, `listAll`, `get`, `create`, `checkIn`, `accept`, `decline`, `step`, `reschedule`, `start`, `complete`, `cancel`, `setDriver`, `shareDriverLocation` |
+| `offerings`    | `list`, `create`, `update`, `saveDeparture`                                                                                                                 |
+| `resources`    | `list`, `create`, `close`, `reopen`                                                                                                                         |
+| `sandbox`      | `moveOrder`, `assignRider`, `createReservation`, `moveReservation` (test keys only)                                                                         |
+| —              | `request(method, path, options)` for anything not named above                                                                                               |
 
 ## Errors and retries
 

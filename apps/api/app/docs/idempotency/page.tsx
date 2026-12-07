@@ -35,12 +35,12 @@ export default function IdempotencyPage() {
       <H2 id="reads">What is safe to retry</H2>
       <P>
         A read never changes anything at NexG: every <C>GET</C>, and the{' '}
-        <A href="/docs/reference/check-delivery">delivery check</A>, which only answers a
-        question. A <A href="/docs/reference/update-catalogue-items">catalogue change</A> sets a
-        price or availability rather than adding to it, so sending it twice leaves the same
-        result, and <A href="/docs/reference/cancel-order">cancelling a booking</A> that is already
-        cancelled answers the same again. If one of these times out or fails with a <C>5xx</C>, send it again, waiting
-        longer each time (1, 2, then 4 seconds is plenty). After a <C>429</C>, wait for{' '}
+        <A href="/docs/reference/check-delivery">delivery check</A>, which only answers a question.
+        A <A href="/docs/reference/update-catalogue-items">catalogue change</A> sets a price or
+        availability rather than adding to it, so sending it twice leaves the same result, and{' '}
+        <A href="/docs/reference/cancel-order">cancelling a booking</A> that is already cancelled
+        answers the same again. If one of these times out or fails with a <C>5xx</C>, send it again,
+        waiting longer each time (1, 2, then 4 seconds is plenty). After a <C>429</C>, wait for{' '}
         <C>Retry-After</C> first.
       </P>
 
@@ -54,29 +54,34 @@ export default function IdempotencyPage() {
       <List>
         <li>The key is 16 to 128 characters. A random UUID is a good choice.</li>
         <li>
-          A second request with the same key gets the first answer back, and books nothing new.
-          That holds even if the body differs, so never reuse a key for a different booking.
+          A second request with the same key gets the first answer back, and books nothing new. That
+          holds even if the body differs, so never reuse a key for a different booking.
         </li>
         <li>
-          Keys are scoped to your merchant and to the endpoint, so they cannot collide with
-          another merchant&apos;s.
+          Keys are scoped to your merchant and to the endpoint, so they cannot collide with another
+          merchant&apos;s.
         </li>
       </List>
-      <CodeBlock className="mt-6" code={KEYED} language="javascript" title="Keeping the key with the booking" />
+      <CodeBlock
+        className="mt-6"
+        code={KEYED}
+        language="javascript"
+        title="Keeping the key with the booking"
+      />
 
       <H2 id="events">Events you send NexG</H2>
       <P>
-        Webhooks run the other way, with the same goal. Give every event an id that stays the
-        same on every retry; NexG records each id once and answers a repeat as a duplicate. Sign
-        each attempt again, because the signature includes the time. See{' '}
+        Webhooks run the other way, with the same goal. Give every event an id that stays the same
+        on every retry; NexG records each id once and answers a repeat as a duplicate. Sign each
+        attempt again, because the signature includes the time. See{' '}
         <A href="/docs/webhooks">Webhooks</A>.
       </P>
 
       <H2 id="banks">The key NexG sends a bank</H2>
       <P>
         When NexG opens a collection at a bank, it sends <C>Idempotency-Key</C> set to its payment
-        reference, so one payment can only ever open one collection. A bank adapter must answer
-        a retry the same way:
+        reference, so one payment can only ever open one collection. A bank adapter must answer a
+        retry the same way:
       </P>
       <Table
         head={['NexG sends', 'The bank answers']}

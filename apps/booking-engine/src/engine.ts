@@ -2911,6 +2911,22 @@ export class BookingEngine {
       collection as 'reservations' | 'booking-requests',
     );
   }
+  /**
+   * NexG's API (POST /v1/reservations/{id}/steps): a specialist booking's setup as customers see it, and the exact
+   * price an acceptance step must name (specialist-runtime.ts checks it against pricing.totalMinor).
+   */
+  async platformWorkflowContext(
+    identity: Identity,
+    id: string,
+  ): Promise<{ descriptor: Doc | undefined; priceMinor: number | undefined }> {
+    requirePlatform(identity);
+    const { doc } = await this.locateBooking(identity, id, this.request(identity));
+    const n = doc.nexg ?? {};
+    return {
+      descriptor: specialistBookingView(n)?.descriptor as Doc | undefined,
+      priceMinor: n.pricing?.totalMinor,
+    };
+  }
   /** NexG's API (GET /v1/reservations): a page of the business's bookings, oldest change first. */
   async platformReservations(identity: Identity, options: ReservationPageOptions = {}) {
     requirePlatform(identity);

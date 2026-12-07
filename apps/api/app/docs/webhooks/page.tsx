@@ -83,19 +83,23 @@ export default function WebhooksPage() {
     >
       <H2 id="overview">How it works</H2>
       <P>
-        When something happens on your side that NexG needs to know, such as a guest&apos;s
-        payment clearing at your bank, your system posts an event to NexG. Each event is signed
-        with a secret only you and NexG hold, so NexG can prove it came from you and was not
-        changed on the way.
+        When something happens on your side that NexG needs to know, such as a guest&apos;s payment
+        clearing at your bank, your system posts an event to NexG. Each event is signed with a
+        secret only you and NexG hold, so NexG can prove it came from you and was not changed on the
+        way.
       </P>
       <List ordered>
-        <li>You and NexG share a webhook secret of at least 32 characters, generated on your side.</li>
+        <li>
+          You and NexG share a webhook secret of at least 32 characters, generated on your side.
+        </li>
         <li>You send each event as JSON, with a signature over its exact bytes.</li>
         <li>
           NexG checks the signature and its age at the door, then again inside the database, which
           is what decides. Only then does anything change.
         </li>
-        <li>NexG records the event id once, and answers with a status that tells you whether to retry.</li>
+        <li>
+          NexG records the event id once, and answers with a status that tells you whether to retry.
+        </li>
       </List>
 
       <H2 id="endpoints">Where to send events</H2>
@@ -147,9 +151,8 @@ export default function WebhooksPage() {
       />
       <List>
         <li>
-          <C>t</C> is the current time in whole seconds. Keep your clock synced (NTP): NexG
-          refuses a signature more than five minutes from its own clock, so an old event cannot be
-          replayed.
+          <C>t</C> is the current time in whole seconds. Keep your clock synced (NTP): NexG refuses
+          a signature more than five minutes from its own clock, so an old event cannot be replayed.
         </li>
         <li>
           <C>v1</C> is the HMAC-SHA256, with the shared secret as the key, of <C>t</C>, a dot, and
@@ -159,7 +162,9 @@ export default function WebhooksPage() {
           Sign the bytes you send. Serialise the JSON once, sign that string, and send that string;
           re-serialising can reorder keys or spacing and break the signature.
         </li>
-        <li>Sign every delivery attempt afresh, with a new <C>t</C>. The body stays the same.</li>
+        <li>
+          Sign every delivery attempt afresh, with a new <C>t</C>. The body stays the same.
+        </li>
       </List>
       {bankWebhook?.samples ? (
         <CodeTabs className="mt-6" samples={bankWebhook.samples} title="Sending a signed event" />
@@ -167,8 +172,8 @@ export default function WebhooksPage() {
 
       <H2 id="verifying">Verifying</H2>
       <P>
-        NexG signs the events it sends in the same way: a bank adapter fetching the latest state
-        of a collection verifies the answer with this code, and so do{' '}
+        NexG signs the events it sends in the same way: a bank adapter fetching the latest state of
+        a collection verifies the answer with this code, and so do{' '}
         <A href="/docs/events">order events</A>, which NexG posts to merchants with its own header.
         Verify the raw body before parsing it, and compare in constant time.
       </P>
@@ -212,8 +217,14 @@ export default function WebhooksPage() {
         rows={[
           [<C key="r">{'"state": "paid"'}</C>, 'The payment and its order are now paid.'],
           [<C key="r">{'"state": "failed"'}</C>, 'The payment failed; the guest can pay again.'],
-          [<C key="r">{'"duplicate": true'}</C>, 'NexG already has this event id. Nothing changed.'],
-          [<C key="r">{'"ignored": true'}</C>, 'A status NexG does not act on, such as processing.'],
+          [
+            <C key="r">{'"duplicate": true'}</C>,
+            'NexG already has this event id. Nothing changed.',
+          ],
+          [
+            <C key="r">{'"ignored": true'}</C>,
+            'A status NexG does not act on, such as processing.',
+          ],
           [
             <C key="r">{'"reason": "…"'}</C>,
             'Refused for good: unknown_reference, collection_mismatch, currency_mismatch, invalid_amount, amount_mismatch, incomplete_event or unreadable. Fix the cause; resending will not help.',
@@ -225,22 +236,21 @@ export default function WebhooksPage() {
       <P>
         Deliveries can repeat: you retry, or NexG asks your API for the latest state when an event
         is late. NexG records each event id once, under a lock on the payment, so two copies
-        arriving together are handled one after the other and the second is answered as a
-        duplicate.
+        arriving together are handled one after the other and the second is answered as a duplicate.
       </P>
       <CodeBlock className="mt-6" code={RESULT_DUPLICATE} language="http" title="A repeat" />
       <P>
-        A payment settles once. NexG acts on final statuses (succeeded, failed, expired,
-        cancelled), and once a payment is paid, any later event for it is answered as a duplicate
-        and changes nothing. If money is reported on a collection NexG has since replaced, the
-        event is kept and raised to NexG finance to refund or apply by hand. It never quietly
-        settles an order.
+        A payment settles once. NexG acts on final statuses (succeeded, failed, expired, cancelled),
+        and once a payment is paid, any later event for it is answered as a duplicate and changes
+        nothing. If money is reported on a collection NexG has since replaced, the event is kept and
+        raised to NexG finance to refund or apply by hand. It never quietly settles an order.
       </P>
 
       <H2 id="testing">Testing</H2>
       <List>
         <li>
-          Check the endpoint is reachable: <C>curl https://nexgapp.com/api/payments/bank/webhook</C>.
+          Check the endpoint is reachable: <C>curl https://nexgapp.com/api/payments/bank/webhook</C>
+          .
         </li>
         <li>
           Run the <A href="/docs/bank-transfers">NexG Sandbox Bank</A>: it signs and retries events

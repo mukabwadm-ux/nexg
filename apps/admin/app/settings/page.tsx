@@ -16,6 +16,7 @@ import {
   type ApiTestRow,
 } from '@/components/settings/api';
 import type { AdminApiKey } from '@/components/settings/api-keys';
+import { type LiveAccessRow, parseLiveAccessRows } from '@/lib/api-live-access';
 import { SaveBar, ScheduledBanner } from '@/components/settings/controls';
 import {
   EmailDesignsTab,
@@ -113,8 +114,11 @@ export default async function SettingsPage({
   let apiCanEdit = false;
   let apiOverview: ApiOverview | null = null;
   let apiKeys: AdminApiKey[] | null = null;
+  /* Left out for staff who cannot decide them (not super_admin or merchant_ops). */
+  let apiLiveAccess: LiveAccessRow[] | null | undefined = undefined;
+  const mayDecideLiveAccess = staff.isSuperAdmin || staff.roles.includes('merchant_ops');
   if (tab === 'api') {
-    const [conn, runs, may, overview, keys] = await Promise.all([
+    const [conn, runs, may, overview, keys, liveAccess] = await Promise.all([
       s
         .from('api_connection_v' as never)
         .select('*')
@@ -137,8 +141,11 @@ export default async function SettingsPage({
         )
         .order('created_at', { ascending: false })
         .limit(200),
+      /* Requests to go live with the API (20270391000100), for those who decide them. */
+      mayDecideLiveAccess ? s.rpc('rpc_api_live_access_staff') : null,
     ]);
     apiKeys = keys.error ? null : adminKeys(keys.data);
+    if (liveAccess) apiLiveAccess = liveAccess.error ? null : parseLiveAccessRows(liveAccess.data);
     apiConnections = (conn.data as ApiConnectionRow[] | null) ?? [];
     apiTests = (runs.data as ApiTestRow[] | null) ?? [];
     apiCanEdit = may.data === true;
@@ -431,6 +438,7 @@ export default async function SettingsPage({
             integrations={props.integrations}
             overview={apiOverview}
             keys={apiKeys}
+            liveAccess={apiLiveAccess}
             origins={{
               web: (process.env.NEXT_PUBLIC_WEB_ORIGIN ?? 'https://nexgapp.com').replace(
                 /\/+$/,

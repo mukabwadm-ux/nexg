@@ -26,6 +26,31 @@ export interface DeveloperMerchant {
   bookable: boolean;
   /** 'owner' or 'manager' -- what the person may do with this merchant. */
   role: string | null;
+  /**
+   * Whether NexG has confirmed this merchant's connection, so its owner's
+   * live keys may make changes (20270391000100). 'none' until the owner asks
+   * in the merchant portal.
+   */
+  liveChanges: LiveChanges;
+}
+
+export type LiveChanges = 'none' | 'requested' | 'confirmed' | 'refused';
+
+const LIVE_STATES = new Set<LiveChanges>(['none', 'requested', 'confirmed', 'refused']);
+
+/** NexG's confirmation, per merchant the person belongs to. Unreadable means none. */
+async function liveChangesByMerchant(
+  supabase: SupabaseClient<Database>,
+): Promise<Map<string, LiveChanges>> {
+  const { data, error } = await supabase.rpc('rpc_api_live_access', {});
+  const states = new Map<string, LiveChanges>();
+  if (error || !Array.isArray(data)) return states;
+  for (const row of data as Array<{ merchant_id?: unknown; state?: unknown }>) {
+    if (typeof row?.merchant_id === 'string' && LIVE_STATES.has(row.state as LiveChanges)) {
+      states.set(row.merchant_id, row.state as LiveChanges);
+    }
+  }
+  return states;
 }
 
 /**
@@ -67,6 +92,8 @@ export async function listDeveloperMerchants(
     return [];
   }
 
+  const liveChanges = await liveChangesByMerchant(supabase);
+
   const cityIds = [
     ...new Set(merchants.map((m) => m.city_id).filter((c): c is string => Boolean(c))),
   ];
@@ -89,6 +116,7 @@ export async function listDeveloperMerchants(
       status: m.status,
       bookable: BOOKABLE_STATUSES.has(m.status) && m.accepting_orders,
       role: roleByMerchant.get(m.id) ?? null,
+      liveChanges: liveChanges.get(m.id) ?? 'none',
     }))
     .sort((a, b) => a.tradingName.localeCompare(b.tradingName));
 }

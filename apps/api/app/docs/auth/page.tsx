@@ -52,8 +52,8 @@ export default function AuthPage() {
         An API key is a 64-character secret issued in the{' '}
         <A href="/developers">developer console</A>. NexG stores only a SHA-256 hash of it, so the
         key is shown once, when it is issued, and cannot be shown again. The console identifies a
-        key by its first eight characters, or for a test key by <C>nexg_test_</C> and the four
-        after it.
+        key by its first eight characters, or for a test key by <C>nexg_test_</C> and the four after
+        it.
       </P>
       <P>
         A key is not tied to a person&apos;s login. It keeps working when the person who issued it
@@ -64,17 +64,17 @@ export default function AuthPage() {
       <P>
         Every key is live or test, chosen when it is issued. A test key is the same 64 characters
         with <C>nexg_test_</C> in front, so it is easy to spot in a config file or a log. It reads
-        the same public data as a live key, but bookings made with it go to a sandbox and never
-        become orders, and it reads only those test bookings. Test keys have a rate-limit bucket
-        of their own. See <A href="/docs/environments#test-keys">Environments</A>.
+        the same public data and booking setup as a live key, but what it changes happens in the
+        sandbox and never touches a real order, booking or price, and it reads only test orders and
+        test reservations. Test keys have a rate-limit bucket of their own. See{' '}
+        <A href="/docs/environments#test-keys">Environments</A>.
       </P>
 
       <H2 id="sending">Sending a key</H2>
       <P>
-        Send the key in the <C>X-Api-Key</C> header, or as a bearer token in{' '}
-        <C>Authorization</C>. Use one or the other: a request with both is refused with{' '}
-        <C>400 invalid_request</C>, as is an <C>Authorization</C> header that is not{' '}
-        <C>Bearer</C>.
+        Send the key in the <C>X-Api-Key</C> header, or as a bearer token in <C>Authorization</C>.
+        Use one or the other: a request with both is refused with <C>400 invalid_request</C>, as is
+        an <C>Authorization</C> header that is not <C>Bearer</C>.
       </P>
       <CodeTabs className="mt-6" samples={HEADER_SAMPLES} title="Headers" />
 
@@ -90,17 +90,17 @@ export default function AuthPage() {
           ],
           [
             <C key="s">merchant_read</C>,
-            'Read the orders of the one merchant the key is bound to.',
-            'The merchant’s owner, or NexG merchant operations.',
+            'Read the orders, bookings and booking setup of the one merchant the key is bound to.',
+            'The merchant’s owner, or NexG merchant operations, once the merchant is live.',
           ],
           [
             <C key="s">merchant_write</C>,
-            'Book services for that merchant (POST /v1/orders): for real, charged to its account, with a live key; in the sandbox with a test key.',
-            'On a test key, the merchant’s owner, from the console. On a live key, ask NexG.',
+            'Make changes for that merchant: start, mark ready or decline its orders; accept, price, move, start, complete or cancel its bookings and take their workflow steps; book NexG services charged to its account. With a test key, in the sandbox.',
+            'The merchant’s owner, from the console: on a test key at any time; on a live key once NexG has confirmed the connection (see Going live). Booking NexG services live also needs NexG to switch on live bookings.',
           ],
           [
             <C key="s">catalogue_write</C>,
-            'Update that merchant’s catalogue prices and availability (PATCH /v1/catalog/items/{id}) and list its items. A test key changes nothing.',
+            'Update that merchant’s catalogue prices and availability, one item or up to 100, and its booking offerings, resources and times. A test key answers with the result and changes nothing.',
             'The merchant’s owner, from the console, on a live or test key.',
           ],
           [
@@ -115,9 +115,9 @@ export default function AuthPage() {
 
       <H2 id="merchant-keys">Merchant keys</H2>
       <P>
-        A key with <C>merchant_read</C> is bound to exactly one merchant when it is issued. The
-        key, never the request, decides the merchant: no endpoint takes a merchant id from you, so
-        a key cannot read another merchant&apos;s records by guessing an id.
+        A key with <C>merchant_read</C> is bound to exactly one merchant when it is issued. The key,
+        never the request, decides the merchant: no endpoint takes a merchant id from you, so a key
+        cannot read another merchant&apos;s records by guessing an id.
       </P>
       <P>
         A merchant key works only while that merchant may operate on NexG. While the merchant is
@@ -135,14 +135,13 @@ export default function AuthPage() {
 
       <H2 id="refusals">When a key is refused</H2>
       <P>
-        An unknown, revoked or expired key, or a merchant key while its merchant cannot operate,
-        all get the same answer, on purpose: telling them apart would tell a stranger which keys
-        exist.
+        An unknown, revoked or expired key, or a merchant key while its merchant cannot operate, all
+        get the same answer, on purpose: telling them apart would tell a stranger which keys exist.
       </P>
       <CodeBlock className="mt-6" code={REFUSED} language="http" title="Response" />
       <P>
-        A valid key without the scope an endpoint needs gets <C>403</C> with code{' '}
-        <C>not_found</C>. See <A href="/docs/errors">Errors</A> for the full list.
+        A valid key without the scope an endpoint needs gets <C>403</C> with code <C>not_found</C>.
+        See <A href="/docs/errors">Errors</A> for the full list.
       </P>
       <P>
         A key is checked on every request that carries it, public endpoints included, so sending a
@@ -151,11 +150,13 @@ export default function AuthPage() {
 
       <H2 id="safety">Keeping keys safe</H2>
       <List>
-        <li>Call the API from your server. Never put a key in browser code, a mobile app or a URL.</li>
         <li>
-          Web pages on other sites cannot call the API: it sends no CORS headers. That is deliberate,
-          so a key never has to sit in a page. Fetch from your server and pass on what the page
-          needs.
+          Call the API from your server. Never put a key in browser code, a mobile app or a URL.
+        </li>
+        <li>
+          Web pages on other sites cannot call the API: it sends no CORS headers. That is
+          deliberate, so a key never has to sit in a page. Fetch from your server and pass on what
+          the page needs.
         </li>
         <li>
           Keep it in your host&apos;s secret store or environment, and never in a variable your
@@ -179,8 +180,8 @@ export default function AuthPage() {
 
       <H2 id="oauth">OAuth</H2>
       <P>
-        NexG has storage for OAuth clients, but no authorization or token endpoints. Use an API
-        key. OAuth will be announced in the <A href="/docs/changelog">changelog</A> if it ships.
+        NexG has storage for OAuth clients, but no authorization or token endpoints. Use an API key.
+        OAuth will be announced in the <A href="/docs/changelog">changelog</A> if it ships.
       </P>
     </DocPage>
   );

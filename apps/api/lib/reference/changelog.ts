@@ -10,6 +10,46 @@ import type { ChangelogEntry } from './types';
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-07',
+    kind: 'changed',
+    title: 'NexG confirms each connection before live changes',
+    body: [
+      'A live key with merchant_write (Make changes in the developer console) can now be issued, by the business owner, once NexG has confirmed the connection. The owner asks from the merchant portal, under Settings, API and webhooks, after the developer has built and practised with a test key. If NexG asks for fixes, the owner sees why there and asks again.',
+      'Reading orders and bookings, and updating the catalogue and booking setup, need no confirmation. NexG can withdraw live changes, which revokes the business’s live keys that make changes at once.',
+      'The docs now start from the merchant portal, with one guide for each kind of business on NexG: shops and restaurants, appointments and classes, quotes and transfers, rentals and storage, and specialist workflows, and a page listing every category and subcategory with its guide.',
+    ],
+    endpoints: ['start-order', 'accept-reservation', 'reservation-step', 'create-order'],
+  },
+  {
+    date: '2026-12-07',
+    kind: 'added',
+    title: 'Run your customers’ orders from your till',
+    body: [
+      'A shop’s own till, POS or ERP can now take the steps the merchant portal takes on a customer’s NexG order: POST /v1/orders/{id}/start when the kitchen or store starts it, /ready when it is packed (NexG then starts finding a rider for a delivery), and /decline with a reason before it starts (a paid order is refunded in full). The rules are the portal’s own.',
+      'Orders now show what was ordered: channel (nexg or api), fulfilment, subtotal_cents, the branch that prepares it, and items, line by line with the variant and your own sku. Events carry the same, so booking.created tells your system what to prepare and where.',
+    ],
+    endpoints: ['start-order', 'ready-order', 'decline-order'],
+  },
+  {
+    date: '2026-12-07',
+    kind: 'added',
+    title: 'Every kind of booking, from your own system',
+    body: [
+      'Tours, laundry pickup and return, made to order, memberships, freight and service jobs run through their own steps. Their reservations now carry workflow, with the steps you can take now in workflow.next_steps, and POST /v1/reservations/{id}/steps takes one: collect, weigh and price a laundry load, confirm a freight collection, start a tour.',
+    ],
+    endpoints: ['reservation-step'],
+  },
+  {
+    date: '2026-12-07',
+    kind: 'changed',
+    title: 'Price a quote when you accept it',
+    body: [
+      'A quote, or a trip the customer asked you to price, now shows price_required true and its price_guide. Accept it with final_price_cents: the customer then pays that price in full through NexG.',
+      'A rental with a deposit shows deposit: what the customer paid with it, and return_due once it is back and NexG owes it to them.',
+    ],
+    endpoints: ['accept-reservation'],
+  },
+  {
     date: '2026-11-27',
     kind: 'added',
     title: 'Run your bookings from your own system',

@@ -105,3 +105,27 @@ export function orderReader() {
     { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: noStoreFetch } },
   ) as unknown as { rpc: (name: ReadFunction, args: Record<string, unknown>) => RpcResult };
 }
+
+/**
+ * Starts, readies or declines one of the key's merchant's customer orders,
+ * for POST /v1/orders/{id}/start, /ready and /decline (20270390000100): the
+ * merchant portal's own steps and rules, recorded as the system acting for
+ * the key.
+ */
+export const ORDER_STEP_FUNCTION = 'rpc_order_step_api';
+
+/**
+ * The client that takes an order step. Service role: the function is granted
+ * to service_role only. It resolves the key, checks merchant_write, refuses a
+ * test key, decides the merchant and applies the portal's rules; this client
+ * decides nothing. Server only.
+ */
+export function orderStepper() {
+  return createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: noStoreFetch } },
+  ) as unknown as {
+    rpc: (name: typeof ORDER_STEP_FUNCTION, args: Record<string, unknown>) => RpcResult;
+  };
+}

@@ -120,6 +120,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@nexg/booking-config':
+        specifier: workspace:*
+        version: link:../../packages/booking-config
       '@nexg/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

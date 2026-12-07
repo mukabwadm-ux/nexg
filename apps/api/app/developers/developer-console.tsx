@@ -4,7 +4,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle } from '@nexg/ui';
 import { Building2, CheckCircle2, FlaskConical } from 'lucide-react';
 import { useState, useTransition } from 'react';
 
-import type { DeveloperMerchant } from '@/lib/merchants';
+import type { DeveloperMerchant, LiveChanges } from '@/lib/merchants';
 
 import { issueApiKey } from './actions';
 
@@ -23,46 +23,76 @@ const ENVIRONMENTS: { id: Environment; label: string; hint: string }[] = [
   },
 ];
 
-function scopeOptions(environment: Environment) {
+const MAKE_CHANGES_HINT =
+  'Start, ready and decline your customers’ orders; accept, price and run bookings; book NexG services on your account.';
+
+function scopeOptions(environment: Environment, liveChanges: LiveChanges | null) {
   return [
     {
       id: 'public_read',
       label: 'Read the public catalog',
       hint: 'Merchants, zones, experiences, services. Start here.',
+      disabled: false,
     },
     environment === 'test'
       ? {
           id: 'merchant_read',
-          label: 'Read your test bookings',
-          hint: 'GET /v1/orders lists the bookings made with your test keys, never real orders.',
+          label: 'Read your test orders and bookings',
+          hint: 'GET /v1/orders and /v1/reservations list what your test keys made, never real ones.',
+          disabled: false,
         }
       : {
           id: 'merchant_read',
-          label: 'Read your merchant orders',
-          hint: 'Owner authorization and current merchant approval are required.',
+          label: 'Read your orders and bookings',
+          hint: 'Your customers’ orders and bookings, with their lines, branch and steps.',
+          disabled: false,
         },
-    ...(environment === 'test'
-      ? [
-          {
-            id: 'merchant_write',
-            label: 'Book services in the sandbox',
-            hint: 'POST /v1/orders records a test booking. Nothing is dispatched or charged.',
-          },
-        ]
-      : []),
+    environment === 'test'
+      ? {
+          id: 'merchant_write',
+          label: 'Make changes in the sandbox',
+          hint: 'Test bookings and changes to test reservations. Nothing real is changed, dispatched or charged.',
+          disabled: false,
+        }
+      : {
+          id: 'merchant_write',
+          label: 'Make changes',
+          hint:
+            liveChanges === 'confirmed'
+              ? MAKE_CHANGES_HINT
+              : `${MAKE_CHANGES_HINT} Needs NexG’s confirmation first: ${LIVE_CHANGES_STATE[liveChanges ?? 'none']}`,
+          disabled: liveChanges !== 'confirmed',
+        },
     environment === 'test'
       ? {
           id: 'catalogue_write',
           label: 'Try catalogue updates',
           hint: 'PATCH /v1/catalog/items/{id} answers with the result but changes nothing.',
+          disabled: false,
         }
       : {
           id: 'catalogue_write',
           label: 'Update your catalogue',
           hint: 'Prices and what is sold out, from your till or ERP (PATCH /v1/catalog/items/{id}). Live for the next order.',
+          disabled: false,
         },
   ];
 }
+
+const LIVE_CHANGES_LABEL: Record<LiveChanges, string | null> = {
+  none: null,
+  requested: 'waiting for NexG to confirm live changes',
+  confirmed: 'live changes confirmed',
+  refused: 'NexG asked for changes before going live',
+};
+
+/** Where NexG's confirmation stands, said to the developer. */
+const LIVE_CHANGES_STATE: Record<LiveChanges, string> = {
+  none: 'your business owner asks NexG to go live in the merchant portal (Settings, API and webhooks).',
+  requested: 'your business owner has asked, and NexG is checking.',
+  confirmed: 'confirmed.',
+  refused: 'NexG asked for changes; your business owner sees what in the merchant portal.',
+};
 
 /** The first call worth making with a new key: a test booking if it can book. */
 function firstCall(rawKey: string, scopes: string[]) {
@@ -125,10 +155,22 @@ export function DeveloperConsole({
     );
   }
 
+  const liveChanges = merchants.find((m) => m.id === merchantId)?.liveChanges ?? null;
+
   function chooseEnvironment(next: Environment) {
     setEnvironment(next);
-    // A live key cannot book, so booking is dropped rather than left ticked out of sight.
-    if (next === 'live') setScopes((current) => current.filter((s) => s !== 'merchant_write'));
+    // Making changes live needs NexG's confirmation: dropped rather than left ticked out of sight.
+    if (next === 'live' && liveChanges !== 'confirmed') {
+      setScopes((current) => current.filter((s) => s !== 'merchant_write'));
+    }
+  }
+
+  function chooseMerchant(next: string) {
+    setMerchantId(next);
+    const confirmed = merchants.find((m) => m.id === next)?.liveChanges === 'confirmed';
+    if (environment === 'live' && !confirmed) {
+      setScopes((current) => current.filter((s) => s !== 'merchant_write'));
+    }
   }
 
   function submit(formData: FormData) {
@@ -237,14 +279,18 @@ export function DeveloperConsole({
 
             <fieldset className="space-y-3">
               <legend className="mb-2 text-sm font-bold">What will this key do?</legend>
-              {scopeOptions(environment).map((s) => (
-                <label key={s.id} className="flex cursor-pointer items-start gap-3">
+              {scopeOptions(environment, liveChanges).map((s) => (
+                <label
+                  key={s.id}
+                  className={`flex items-start gap-3 ${s.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                >
                   <input
                     type="checkbox"
                     name="scopes"
                     value={s.id}
                     checked={scopes.includes(s.id)}
                     onChange={() => toggleScope(s.id)}
+                    disabled={s.disabled}
                     className="mt-1"
                   />
                   <span>
@@ -253,10 +299,13 @@ export function DeveloperConsole({
                   </span>
                 </label>
               ))}
-              {environment === 'live' && (
+              {environment === 'live' && liveChanges !== 'confirmed' && (
                 <p className="text-ink/60 text-xs">
-                  To try booking services, issue a test key. Booking for real, on your
-                  merchant&apos;s account, is enabled by NexG.
+                  Build and practise with a test key first. When it works, your business owner asks
+                  NexG to go live in the merchant portal, and NexG confirms.{' '}
+                  <a href="/docs/going-live" className="underline">
+                    How going live works
+                  </a>
                 </p>
               )}
             </fieldset>
@@ -285,7 +334,7 @@ export function DeveloperConsole({
                         name="merchant_id"
                         value=""
                         checked={merchantId === ''}
-                        onChange={() => setMerchantId('')}
+                        onChange={() => chooseMerchant('')}
                         className="mt-1"
                       />
                       <span>
@@ -310,7 +359,7 @@ export function DeveloperConsole({
                           name="merchant_id"
                           value={m.id}
                           checked={merchantId === m.id}
-                          onChange={() => setMerchantId(m.id)}
+                          onChange={() => chooseMerchant(m.id)}
                           className="mt-1"
                         />
                         <span className="flex-1">
@@ -325,7 +374,12 @@ export function DeveloperConsole({
                             )}
                           </span>
                           <span className="text-ink/60 block text-xs">
-                            {[m.cityName, m.bookable ? 'live' : m.status.replace(/_/g, ' '), m.role]
+                            {[
+                              m.cityName,
+                              m.bookable ? 'live' : m.status.replace(/_/g, ' '),
+                              m.role,
+                              LIVE_CHANGES_LABEL[m.liveChanges],
+                            ]
                               .filter(Boolean)
                               .join(' - ')}
                           </span>

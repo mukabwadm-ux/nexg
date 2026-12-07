@@ -134,7 +134,7 @@ export default function ConnectingSystemsPage() {
           [
             'NexG calls your system',
             'NexG registers your system as a connection, keeps its credentials in a vault, and tests it from its database.',
-            'Registration and tests live. Syncing data coming soon.',
+            'Registration and tests live. NexG calling your system for data is not live yet.',
           ],
         ]}
       />
@@ -165,36 +165,40 @@ export default function ConnectingSystemsPage() {
           [
             'Orders and their stage',
             <span key="i">
-              Guests order on nexgapp.com; merchants book services with <C>POST /v1/orders</C>
+              Guests order on nexgapp.com; your till starts, readies or declines them with{' '}
+              <C>POST /v1/orders/{'{id}'}/start</C>, <C>/ready</C> and <C>/decline</C>; merchants
+              book services with <C>POST /v1/orders</C>
             </span>,
             <span key="o">
-              <C>GET /v1/orders</C>, and order events pushed to you
+              <C>GET /v1/orders</C> with lines and branch, and order events pushed to you
             </span>,
-            'Changing and cancelling bookings by API',
+            'A key per branch, and listing by branch',
           ],
           [
             'Reservations: tours, transfers, rentals, appointments',
             <span key="i">
-              Customers book on nexgapp.com; your system accepts or declines with{' '}
-              <C>POST /v1/reservations/{'{id}'}/accept</C> and <C>/decline</C>, and tells the
+              Customers book on nexgapp.com; your system accepts, declines, moves, starts, completes
+              or cancels with <C>POST /v1/reservations/{'{id}'}/…</C>, takes workflow steps, checks
+              customers in, records walk-ins with <C>POST /v1/reservations</C>, and tells the
               customer their driver with <C>PUT /v1/reservations/{'{id}'}/driver</C>
             </span>,
             <span key="o">
               <C>GET /v1/reservations</C>, and reservation events pushed to you
             </span>,
-            'Moving a booking to another time from your system',
+            'Practising workflow steps and priced acceptance in the sandbox',
           ],
           [
             'Booking setup: prices, departures, busy times',
             <span key="i">
               <C>PATCH /v1/offerings/{'{id}'}</C> for prices,{' '}
               <C>POST /v1/offerings/{'{id}'}/departures</C> for a tour&apos;s departures,{' '}
-              <C>POST /v1/resources/{'{id}'}/closures</C> when a vehicle is busy elsewhere
+              <C>POST /v1/resources/{'{id}'}/closures</C> when a vehicle is busy elsewhere, and{' '}
+              <C>POST /v1/offerings</C> and <C>POST /v1/resources</C> for new ones
             </span>,
             <span key="o">
               <C>GET /v1/offerings</C> and <C>GET /v1/resources</C>
             </span>,
-            'New offerings and resources by API',
+            'Ticket types and rental terms by API',
           ],
           [
             'Payments',
@@ -323,9 +327,10 @@ export default function ConnectingSystemsPage() {
       <H2 id="two-way-sync">Two-way sync</H2>
       <Callout tone="soon" title="Designed, not live">
         <p>
-          The rules below are written into NexG&apos;s integration code, but no POS, ERP, booking or
-          inventory provider is connected through them yet. The first providers will be announced in
-          the <A href="/docs/changelog">changelog</A>.
+          This section is about NexG calling a provider&apos;s system itself. The rules below are
+          written into NexG&apos;s integration code, but no POS, ERP, booking or inventory provider
+          is connected through them yet. Your own system can already stay in step both ways through
+          the API: see the <A href="/docs/merchants">guide for your business</A>.
         </p>
       </Callout>
       <P>Every connection moves through the same steps, and cannot skip one:</P>

@@ -1,125 +1,108 @@
-import { CodeBlock, CodeTabs } from '@/components/docs/code';
+import Link from 'next/link';
+
 import { DocPage } from '@/components/docs/doc-page';
-import { A, C, Callout, H2, List, P, Step, Steps } from '@/components/docs/prose';
-import { endpointBySlug } from '@/lib/reference/endpoints';
+import { A, Callout, H2, P, Strong } from '@/components/docs/prose';
+import { BUSINESS_KINDS, kindCounts, listedCategories } from '@/lib/reference/business-kinds';
 import { pageMetadata } from '@/lib/reference/navigation';
-import { requestSamples } from '@/lib/reference/samples';
 
 export const metadata = pageMetadata('/docs/merchants');
 
-const ORDER = `{
-  "order_id": "0f1e2d3c-4b5a-4697-8a8b-9c0d1e2f3a4b",
-  "reference": "NX-261110-0003",
-  "service": "",
-  "quantity": 3,
-  "stage": "preparing",
-  "payment_method": "mpesa_stk",
-  "payment_status": "paid",
-  "currency": "KES",
-  "total_cents": 161625,
-  "scheduled_for": null,
-  "pickup_label": null,
-  "dropoff_label": "Rhapta Road, Westlands, Nairobi",
-  "created_at": "2026-11-10T09:42:17.204+00:00"
-}`;
+export default function FindYourGuidePage() {
+  const counts = kindCounts();
+  const categories = listedCategories();
+  const total = categories.reduce((sum, category) => sum + category.subcategories.length, 0);
 
-export default function MerchantIntegrationPage() {
-  const orders = endpointBySlug('list-orders');
   return (
     <DocPage
       href="/docs/merchants"
       toc={[
-        { id: 'today', label: 'What you can integrate today' },
-        { id: 'set-up', label: 'Set up an integration' },
-        { id: 'orders', label: 'Read your orders' },
-        { id: 'practices', label: 'Good practice' },
+        { id: 'guides', label: 'The guides' },
+        { id: 'every-business', label: 'For every business' },
+        { id: 'by-category', label: 'Your category' },
       ]}
     >
-      <H2 id="today">What you can integrate today</H2>
       <P>
-        This guide is for NexG merchants and the developers who build their websites, point of
-        sale, booking systems and back offices.
+        Every business on NexG has a category and a subcategory, chosen when it joined. The
+        subcategory decides how customers buy from you (from a cart, by booking a time, by asking
+        for a price, by renting, or through steps of its own) and so which guide is yours. The{' '}
+        {total} subcategories on NexG today fit five guides.
       </P>
-      <List>
-        <li>Read your own orders into your system, with a key bound to your merchant.</li>
-        <li>Show your NexG listing and catalogue on your own website.</li>
-        <li>Use NexG&apos;s delivery zones, published experiences and bookable services.</li>
-        <li>
-          Check whether NexG can deliver a trip, with its usual time and fee, before you offer it:{' '}
-          <A href="/docs/reference/check-delivery">POST /v1/delivery/check</A>.
-        </li>
-        <li>
-          Book NexG services for your guests, such as an airport transfer, charged to your account:{' '}
-          <A href="/docs/reference/create-order">POST /v1/orders</A>. Try it first with a{' '}
-          <A href="/docs/environments#test-keys">test key</A>, which books in a sandbox.
-        </li>
-        <li>Keep your catalogue in your own system and import it to NexG as CSV.</li>
-      </List>
-      <Callout tone="soon" title="Not through the API yet">
+      <P>
+        Not sure of your subcategory? It is on your business profile in the merchant portal. Not on
+        NexG yet? <A href="/docs/going-live">Start with your merchant portal</A>.
+      </P>
+
+      <H2 id="guides">The guides</H2>
+      <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+        {BUSINESS_KINDS.map((kind) => (
+          <li key={kind.id}>
+            <Link
+              href={kind.href}
+              className="border-border bg-surface hover:border-ink/30 flex h-full flex-col gap-2 rounded-lg border p-4 transition-colors duration-150"
+            >
+              <span className="text-ink text-[0.9375rem] font-semibold">{kind.name}</span>
+              <span className="text-muted text-sm leading-6">{kind.summary}</span>
+              <span className="text-muted-light mt-auto text-xs">
+                {kind.short} · {counts[kind.id]} subcategories
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <H2 id="every-business">For every business</H2>
+      <P>
+        Whatever your guide, any business can also{' '}
+        <A href="/docs/guides/book-services">book NexG riders, couriers and transfers</A> for its
+        customers from its own system, and every business gets <A href="/docs/events">events</A> at
+        its own webhook endpoint as orders and bookings change.
+      </P>
+
+      <H2 id="by-category">Your category</H2>
+      <P>
+        Every category and subcategory on NexG, with its guide. This list comes from the same
+        registry as the merchant portal, so it is always current.
+      </P>
+      <div className="mt-6 space-y-6">
+        {categories.map((category) => (
+          <section key={category.id} aria-labelledby={`category-${category.id}`}>
+            <h3
+              id={`category-${category.id}`}
+              className="text-ink scroll-mt-24 text-[0.9375rem] font-semibold"
+            >
+              {category.name}
+            </h3>
+            <ul className="border-border bg-surface divide-border mt-2 divide-y rounded-lg border">
+              {category.subcategories.map((sub) => (
+                <li
+                  key={sub.id}
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2 text-sm"
+                >
+                  <span className="text-ink">{sub.name}</span>
+                  {sub.kind ? (
+                    <Link
+                      href={sub.kind.href}
+                      className="text-muted hover:text-ink underline-offset-4 hover:underline"
+                    >
+                      {sub.kind.name}
+                    </Link>
+                  ) : (
+                    <span className="text-muted-light">Ask NexG support</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <Callout tone="note" title="Orders and bookings in one business?">
         <p>
-          Changing or cancelling orders, accepting bookings from guests, starting a payment and
-          requesting a payout.
+          If your business has both a catalogue that customers order from and offerings they book,
+          read both guides. One key serves both: orders under <Strong>Orders</Strong>, bookings
+          under <Strong>Reservations</Strong>.
         </p>
       </Callout>
-
-      <H2 id="set-up">Set up an integration</H2>
-      <Steps>
-        <Step title="Sign in to the developer console">
-          <P>
-            Open the <A href="/developers">developer console</A> with the NexG account that owns
-            your merchant. Your merchants are listed by name.
-          </P>
-        </Step>
-        <Step title="Issue a key for your merchant">
-          <P>
-            Choose your merchant and only the scopes you need: <C>merchant_read</C> for your
-            orders, <C>public_read</C> for public data. Merchant keys need your merchant to be
-            approved and operating.
-          </P>
-        </Step>
-        <Step title="Store it as a secret on your server">
-          <P>
-            The key is shown once. Put it in your server&apos;s secret store, never in a website,
-            an app or a repository. See <A href="/docs/auth#safety">Keeping keys safe</A>.
-          </P>
-        </Step>
-        <Step title="Call the API from your server">
-          <P>
-            Map NexG&apos;s ids and stages into your system. The{' '}
-            <A href="/docs/connecting-systems#orders">order sync recipe</A> shows one way.
-          </P>
-        </Step>
-      </Steps>
-
-      <H2 id="orders">Read your orders</H2>
-      <P>
-        Request <C>GET /v1/orders</C> with your merchant key. Orders come newest first, 25 to a
-        page; follow <C>next_cursor</C> for more. The key decides the merchant: you never send a
-        merchant id, and no request can read another merchant&apos;s orders.
-      </P>
-      {orders ? <CodeTabs className="mt-6" samples={requestSamples(orders)} title="Request" /> : null}
-      <CodeBlock className="mt-4" code={ORDER} language="json" title="One order in data.items" />
-      <P>
-        Amounts are integer cents: <C>161625</C> is KES 1,616.25. Keep both <C>order_id</C> and{' '}
-        <C>reference</C> so you can match your record with NexG&apos;s. Every field is described
-        in the <A href="/docs/reference/list-orders">reference</A>.
-      </P>
-
-      <H2 id="practices">Good practice</H2>
-      <List>
-        <li>Call NexG from your server only, over HTTPS.</li>
-        <li>
-          Handle errors by HTTP status and <C>error.code</C>: <C>401</C> means replace the key,{' '}
-          <C>403</C> means the key lacks the scope, <C>429</C> means wait for{' '}
-          <C>Retry-After</C>.
-        </li>
-        <li>Page with <C>next_cursor</C> rather than assuming one response holds everything.</li>
-        <li>
-          Poll your orders about once a minute. NexG does not push order changes yet; see{' '}
-          <A href="/docs/webhooks#coming-soon">Webhooks</A>.
-        </li>
-        <li>Do not call routes that are not in the reference. They are not part of the API.</li>
-      </List>
     </DocPage>
   );
 }

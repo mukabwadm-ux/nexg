@@ -158,10 +158,10 @@ export default function BankTransfersPage() {
       ]}
     >
       <P className="mt-0">
-        Guests can pay for an order straight from a bank account at checkout. NexG asks the bank
-        to collect the exact amount owed against a NexG payment reference, the guest approves it
-        on the bank&apos;s own page, and the bank tells NexG what happened in a signed event. Only
-        that signed event marks an order paid.
+        Guests can pay for an order straight from a bank account at checkout. NexG asks the bank to
+        collect the exact amount owed against a NexG payment reference, the guest approves it on the
+        bank&apos;s own page, and the bank tells NexG what happened in a signed event. Only that
+        signed event marks an order paid.
       </P>
       <P>
         The first bank is the <Strong>NexG Sandbox Bank</Strong>: a stand-in that behaves like a
@@ -173,10 +173,28 @@ export default function BankTransfersPage() {
       <Table
         head={['Capability', 'Status', 'Notes']}
         rows={[
-          ['Bank collection at checkout', 'Available in sandbox', 'Orders, from checkout and the pay page.'],
-          ['NexG Sandbox Bank', 'Available', <>Self-hosted service in <C>apps/bank-sandbox</C>.</>],
-          ['A real bank', 'Not connected', 'Needs a bank chosen, its sandbox keys, and an adapter (see the end).'],
-          ['Settlement payouts to merchants', 'Not implemented', 'NexG does not accept payout instructions over any API.'],
+          [
+            'Bank collection at checkout',
+            'Available in sandbox',
+            'Orders, from checkout and the pay page.',
+          ],
+          [
+            'NexG Sandbox Bank',
+            'Available',
+            <>
+              Self-hosted service in <C>apps/bank-sandbox</C>.
+            </>,
+          ],
+          [
+            'A real bank',
+            'Not connected',
+            'Needs a bank chosen, its sandbox keys, and an adapter (see the end).',
+          ],
+          [
+            'Settlement payouts to merchants',
+            'Not implemented',
+            'NexG does not accept payout instructions over any API.',
+          ],
         ]}
       />
 
@@ -184,12 +202,12 @@ export default function BankTransfersPage() {
       <List ordered>
         <li>
           The guest chooses <Strong>Bank</Strong> at checkout. NexG creates the order and a payment
-          row with a reference such as <C>NXP-261110-7FD3EEA0C8</C>. The amount comes from the
-          order in the database, never from the browser.
+          row with a reference such as <C>NXP-261110-7FD3EEA0C8</C>. The amount comes from the order
+          in the database, never from the browser.
         </li>
         <li>
-          NexG opens a <em>collection</em> at the bank for that reference and amount, then sends
-          the guest to the bank&apos;s <C>checkout_url</C>.
+          NexG opens a <em>collection</em> at the bank for that reference and amount, then sends the
+          guest to the bank&apos;s <C>checkout_url</C>.
         </li>
         <li>
           The guest approves (or cancels) at the bank and is sent back to{' '}
@@ -197,8 +215,8 @@ export default function BankTransfersPage() {
         </li>
         <li>
           The bank posts a signed event to NexG&apos;s webhook. The database checks the signature,
-          its age, the collection, the amount and the currency, then marks the payment and the
-          order paid, or the payment failed with the bank&apos;s reason.
+          its age, the collection, the amount and the currency, then marks the payment and the order
+          paid, or the payment failed with the bank&apos;s reason.
         </li>
         <li>
           If the webhook is late or lost, the pay page asks the bank for the collection&apos;s
@@ -208,11 +226,10 @@ export default function BankTransfersPage() {
 
       <H2 id="bank-api">The bank API NexG calls</H2>
       <P>
-        Any bank (or bank adapter) NexG connects to provides these endpoints. The sandbox
-        implements them exactly. Every call sends <C>Authorization: Bearer &lt;bank API key&gt;</C>.
-        Amounts are whole numbers in cents (KES 1,616.25 is <C>161625</C>); only <C>KES</C> is
-        accepted. Errors are <C>{'{"error": {"code": "...", "message": "..."}}'}</C> with a 4xx or
-        5xx status.
+        Any bank (or bank adapter) NexG connects to provides these endpoints. The sandbox implements
+        them exactly. Every call sends <C>Authorization: Bearer &lt;bank API key&gt;</C>. Amounts
+        are whole numbers in cents (KES 1,616.25 is <C>161625</C>); only <C>KES</C> is accepted.
+        Errors are <C>{'{"error": {"code": "...", "message": "..."}}'}</C> with a 4xx or 5xx status.
       </P>
       <H3 id="open-collection">Open a collection</H3>
       <P>
@@ -221,7 +238,13 @@ export default function BankTransfersPage() {
         different body is refused (409).
       </P>
       <CodeBlock className="mt-6" code={OPEN_REQUEST} language="http" title="Request" />
-      <CodeBlock className="mt-4" code={OPEN_RESPONSE} language="json" title="Response · 201 Created" maxHeight />
+      <CodeBlock
+        className="mt-4"
+        code={OPEN_RESPONSE}
+        language="json"
+        title="Response · 201 Created"
+        maxHeight
+      />
       <Table
         head={['Endpoint', 'What it does']}
         rows={[
@@ -234,7 +257,10 @@ export default function BankTransfersPage() {
               <C>snap_&lt;collection&gt;_&lt;status&gt;</C>.
             </>,
           ],
-          [<C key="e">POST /v1/collections/{'{id}'}/cancel</C>, 'Cancel a collection that is still pending.'],
+          [
+            <C key="e">POST /v1/collections/{'{id}'}/cancel</C>,
+            'Cancel a collection that is still pending.',
+          ],
           [<C key="e">GET /health</C>, 'No key needed.'],
         ]}
       />
@@ -250,20 +276,49 @@ export default function BankTransfersPage() {
       <Table
         head={['Event type', 'Collection status', 'What NexG does']}
         rows={[
-          [<C key="t">collection.succeeded</C>, 'succeeded', 'Marks the payment and order paid and keeps the bank reference.'],
-          [<C key="t">collection.failed</C>, 'failed', 'Fails the payment with the bank’s failure_reason; the guest can pay again.'],
-          [<C key="t">collection.expired</C>, 'expired', 'Fails the payment: not approved in time.'],
-          [<C key="t">collection.cancelled</C>, 'cancelled', 'Fails the payment: the guest cancelled.'],
-          [<C key="t">collection.processing</C>, 'processing', 'Nothing yet; the guest sees “Waiting for your bank”.'],
+          [
+            <C key="t">collection.succeeded</C>,
+            'succeeded',
+            'Marks the payment and order paid and keeps the bank reference.',
+          ],
+          [
+            <C key="t">collection.failed</C>,
+            'failed',
+            'Fails the payment with the bank’s failure_reason; the guest can pay again.',
+          ],
+          [
+            <C key="t">collection.expired</C>,
+            'expired',
+            'Fails the payment: not approved in time.',
+          ],
+          [
+            <C key="t">collection.cancelled</C>,
+            'cancelled',
+            'Fails the payment: the guest cancelled.',
+          ],
+          [
+            <C key="t">collection.processing</C>,
+            'processing',
+            'Nothing yet; the guest sees “Waiting for your bank”.',
+          ],
         ]}
       />
       <Table
         head={['NexG response', 'Meaning for the bank']}
         rows={[
-          ['200', 'Handled, a duplicate, or permanently refused (the body says which). Do not retry.'],
-          ['400 bad_signature', 'The signature did not verify or the event is over five minutes old. Do not retry the same bytes.'],
+          [
+            '200',
+            'Handled, a duplicate, or permanently refused (the body says which). Do not retry.',
+          ],
+          [
+            '400 bad_signature',
+            'The signature did not verify or the event is over five minutes old. Do not retry the same bytes.',
+          ],
           ['500 not_recorded', 'NexG could not record it right now. Retry.'],
-          ['503 no_bank_configured', 'Bank payments are switched off on this deployment. Retry later.'],
+          [
+            '503 no_bank_configured',
+            'Bank payments are switched off on this deployment. Retry later.',
+          ],
         ]}
       />
 
@@ -303,8 +358,8 @@ export default function BankTransfersPage() {
       <H2 id="sandbox">NexG Sandbox Bank</H2>
       <P>
         A small Node service in <C>apps/bank-sandbox</C>. It keeps state in memory, or in a JSON
-        file when <C>DATA_FILE</C> is set, and retries webhooks after 2 s, 10 s, 1 min, 5 min and
-        30 min.
+        file when <C>DATA_FILE</C> is set, and retries webhooks after 2 s, 10 s, 1 min, 5 min and 30
+        min.
       </P>
       <CodeTabs className="mt-6" samples={RUN} title="Run the sandbox" />
       <H3 id="test-accounts">Test accounts on the approval page</H3>
@@ -312,16 +367,27 @@ export default function BankTransfersPage() {
         head={['Account', 'Behaviour']}
         rows={[
           ['Wanjiru Kamau · 0110 0000 4821', 'KES 500,000 available. Pays.'],
-          ['Otieno Achieng · 0110 0000 1177', 'KES 150 available. Fails with insufficient_funds above that.'],
+          [
+            'Otieno Achieng · 0110 0000 1177',
+            'KES 150 available. Fails with insufficient_funds above that.',
+          ],
           ['Blocked Account · 0110 0000 9020', 'Fails with account_blocked.'],
-          ['Delayed Approval · 0110 0000 3315', 'Processing for 20 seconds (SLOW_APPROVAL_SECONDS), then pays.'],
+          [
+            'Delayed Approval · 0110 0000 3315',
+            'Processing for 20 seconds (SLOW_APPROVAL_SECONDS), then pays.',
+          ],
         ]}
       />
       <P>
         A collection not approved within 30 minutes (<C>COLLECTION_TTL_MINUTES</C>) expires.
         Balances reset when the sandbox restarts.
       </P>
-      <CodeBlock className="mt-6" code={SIMULATE} language="curl" title="Testing outcomes and deliveries" />
+      <CodeBlock
+        className="mt-6"
+        code={SIMULATE}
+        language="curl"
+        title="Testing outcomes and deliveries"
+      />
 
       <H2 id="connect-sandbox">Connecting NexG to the sandbox</H2>
       <P>
@@ -344,7 +410,9 @@ export default function BankTransfersPage() {
           events above.
         </li>
         <li>Test it against the bank&apos;s sandbox exactly as against the NexG Sandbox Bank.</li>
-        <li>Only after finance approves limits and reconciliation, allow it on the production site.</li>
+        <li>
+          Only after finance approves limits and reconciliation, allow it on the production site.
+        </li>
       </List>
       <P className="text-sm">
         Merchants connecting their own systems should start with the{' '}

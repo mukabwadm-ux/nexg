@@ -9,11 +9,14 @@ import {
   DELIVERY_PICKUP_FIELDS,
   EVENT_FIELDS,
   MERCHANT_FIELDS,
+  ORDER_BRANCH_FIELDS,
   ORDER_FIELDS,
+  ORDER_LINE_FIELDS,
   CLOSURE_FIELDS,
   DEPARTURE_FIELDS,
   OFFERING_FIELDS,
   RESERVATION_DRIVER_FIELDS,
+  RESERVATION_WORKFLOW_FIELDS,
   RESERVATION_FIELDS,
   RESERVATION_OFFERING_FIELDS,
   RESERVATION_TRIP_FIELDS,
@@ -23,7 +26,14 @@ import {
   SERVICE_FIELDS,
   ZONE_FIELDS,
 } from './resources';
-import { HOSTS, type EndpointDoc, type ErrorDoc, type ParamDoc } from './types';
+import {
+  HOSTS,
+  type EndpointDoc,
+  type ErrorDoc,
+  type FieldDoc,
+  type ParamDoc,
+  type ResourceDoc,
+} from './types';
 
 /**
  * Every endpoint the NexG API serves or has designed: the one list the
@@ -254,6 +264,48 @@ const SAMPLE_RESERVATION = {
     location: { latitude: -1.319167, longitude: 36.927778, at: '2026-11-28T03:24:10.000Z' },
   },
   refund_state: null as string | null,
+  price_required: false,
+  price_guide: null as { min_cents: number; max_cents: number } | null,
+  deposit: null as { amount_cents: number; return_due: boolean } | null,
+  workflow: null as {
+    state: string;
+    summary: string | null;
+    next_steps: string[];
+    scope_version: number | null;
+  } | null,
+};
+
+/** A laundry pickup half way: collected, weighed, waiting for its price. */
+const SAMPLE_WORKFLOW_RESERVATION = {
+  ...SAMPLE_RESERVATION,
+  id: '01a21c71-0c4d-7e5f-a6b7-c8d9e0f1a2b3',
+  kind: 'request' as const,
+  status: 'confirmed' as const,
+  stage: 'accepted',
+  offering: {
+    id: '01a21c62-4e5f-7a6b-8c7d-9e0f1a2b3c4d',
+    name: 'Wash and fold',
+    model: 'LINKED_WINDOWS',
+  },
+  starts_at: '2026-12-08T06:00:00.000Z',
+  ends_at: '2026-12-08T07:00:00.000Z',
+  quantity: 1,
+  payment_state: 'not_required',
+  version: 5,
+  resource_ids: [],
+  capacity_unit: null,
+  guest_name: 'Akinyi',
+  trip: null,
+  notes: null,
+  total_cents: null,
+  paid_cents: 0,
+  driver: null,
+  workflow: {
+    state: 'RECEIVED_FOR_PROCESSING',
+    summary: 'Paired incoming, processing and return promise',
+    next_steps: ['IssueSpecialistQuote', 'RequestSpecialistCancellation'],
+    scope_version: 1,
+  },
 };
 
 const RESERVATION_RESOURCES = [
@@ -268,6 +320,12 @@ const RESERVATION_RESOURCES = [
     title: 'Driver',
     at: 'data.reservation.driver',
     fields: RESERVATION_DRIVER_FIELDS,
+  },
+  {
+    schema: 'ApiReservationWorkflow' as const,
+    title: 'Workflow',
+    at: 'data.reservation.workflow',
+    fields: RESERVATION_WORKFLOW_FIELDS,
   },
 ];
 
@@ -372,6 +430,136 @@ const SETUP_DRY_RUN =
   'With a test key it is a dry run: every rule is checked against your real setup and the answer shows the change as it would be, with applied false, but nothing is saved and no event is sent.';
 
 /* ─────────────────────────────────────────────────────────────── the endpoints */
+
+/* ───────────────────────────────────────── a shop's own till takes its orders' steps */
+
+/** A customer's NexG order, as the till sees it after a step. */
+function customerOrder(status: string, stage: string): Record<string, unknown> {
+  return {
+    order_id: '0f1e2d3c-4b5a-4697-8a8b-9c0d1e2f3a4b',
+    reference: 'NX-261207-0014',
+    channel: 'nexg',
+    service: '',
+    quantity: 3,
+    status,
+    stage,
+    fulfilment: 'delivery',
+    payment_method: 'mpesa_stk',
+    payment_status: stage === 'cancelled' ? 'refunded' : 'paid',
+    currency: 'KES',
+    subtotal_cents: 145000,
+    total_cents: 161625,
+    scheduled_for: null,
+    pickup_label: null,
+    dropoff_label: 'Rhapta Road, Westlands, Nairobi',
+    created_at: '2026-12-07T09:42:17.204+00:00',
+    branch: { branch_id: '0f1e2d3c-4b5a-4968-8776-655443322110', name: 'Westlands' },
+    items: [
+      {
+        line_id: '6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+        item_id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e',
+        name: 'Chicken biryani',
+        variant: 'Large',
+        sku: 'BIR-CHK-L',
+        quantity: 2,
+        unit: null,
+        unit_price_cents: 55000,
+        total_cents: 110000,
+        note: 'Extra kachumbari, please.',
+        message: null,
+      },
+      {
+        line_id: '7b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e',
+        item_id: '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f',
+        name: 'Mango juice',
+        variant: null,
+        sku: 'JUI-MNG',
+        quantity: 1,
+        unit: null,
+        unit_price_cents: 35000,
+        total_cents: 35000,
+        note: null,
+        message: null,
+      },
+    ],
+    rider: null,
+  };
+}
+
+const ORDER_STEP_RESOURCES: ResourceDoc[] = [
+  { schema: 'ApiOrder', title: 'Order', at: 'data.order', fields: ORDER_FIELDS },
+  {
+    schema: 'ApiOrderBranch',
+    title: 'Branch',
+    at: 'data.order.branch',
+    fields: ORDER_BRANCH_FIELDS,
+  },
+  {
+    schema: 'ApiOrderLine',
+    title: 'Order line',
+    at: 'data.order.items[]',
+    fields: ORDER_LINE_FIELDS,
+  },
+];
+
+const ORDER_STEP_CHANGED: FieldDoc[] = [
+  {
+    name: 'changed',
+    type: 'boolean',
+    description:
+      'true when this call moved the order; false when it was already there, so a retry is safe.',
+  },
+  {
+    name: 'previous_status',
+    type: 'string',
+    description: 'The status the order had before this call.',
+  },
+];
+
+function orderStepParams(body: string): ParamDoc[] {
+  return [
+    {
+      name: 'id',
+      in: 'path',
+      type: 'uuid',
+      required: true,
+      description: 'The order_id, from List your orders or the booking.created event.',
+    },
+    {
+      name: 'X-Api-Key',
+      in: 'header',
+      type: 'string',
+      required: true,
+      description:
+        'A live key bound to your merchant, with merchant_write. Test keys are refused: the sandbox has no customer orders yet.',
+    },
+    { name: 'Content-Type', in: 'header', type: 'string', required: false, description: body },
+  ];
+}
+
+function orderStepErrors(extra: ErrorDoc[]): ErrorDoc[] {
+  return [
+    ...credentialErrors('merchant_write', false),
+    {
+      status: 403,
+      code: 'not_found',
+      when: 'The key is not bound to a merchant, or it is a test key.',
+    },
+    {
+      status: 404,
+      code: 'not_found',
+      when: 'Your merchant has no customer order with that id. Bookings you made with POST /v1/orders and other merchants’ orders answer the same.',
+    },
+    ...extra,
+    { status: 500, code: 'internal_error', when: 'NexG could not change the order.' },
+    UNEXPECTED_ERROR,
+  ];
+}
+
+const ORDER_STEP_NOTES = [
+  'The rules are the merchant portal’s own, held in the database, so your till and your team in the portal can never disagree. The order’s history says the API key took the step, and NexG’s audit log keeps the key’s prefix.',
+  'Every change sends booking.status_changed to your webhook endpoints, and every new order sends booking.created with its lines and branch, so your system hears about an order without asking.',
+];
 
 export const ENDPOINTS: EndpointDoc[] = [
   {
@@ -1225,7 +1413,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     summary: 'The service codes a merchant will be able to book through the API.',
     description: [
       'Returns the active services: airport and intercity transfers, couriers and venue bookings. Each has a stable code. A new kind of service is a new row here, not a new endpoint.',
-      'The list is public because a developer needs to know what can be booked before they have a key. Booking itself (POST /v1/orders) is coming soon.',
+      'The list is public because a developer needs to know what can be booked before they have a key. Book one with POST /v1/orders.',
     ],
     auth: { kind: 'optional_key', scope: 'public_read' },
     rateCost: 1,
@@ -1309,18 +1497,23 @@ export const ENDPOINTS: EndpointDoc[] = [
           {
             order_id: '5d4c3b2a-1908-4f7e-a6d5-c4b3a2918070',
             reference: 'NX-261110-0007',
+            channel: 'api',
             service: 'courier',
             quantity: 1,
             status: 'in_progress',
             stage: 'picked_up',
+            fulfilment: 'delivery',
             payment_method: 'on_account',
             payment_status: 'pending',
             currency: 'KES',
+            subtotal_cents: 30500,
             total_cents: 30500,
             scheduled_for: null,
             pickup_label: 'Sarit Centre, Westlands',
             dropoff_label: 'Ngong Road, Kilimani, Nairobi',
             created_at: '2026-11-10T10:05:51.630+00:00',
+            branch: null,
+            items: [],
             rider: {
               first_name: 'Juma',
               vehicle: 'motorbike',
@@ -1336,18 +1529,50 @@ export const ENDPOINTS: EndpointDoc[] = [
           {
             order_id: '0f1e2d3c-4b5a-4697-8a8b-9c0d1e2f3a4b',
             reference: 'NX-261110-0003',
+            channel: 'nexg',
             service: '',
             quantity: 3,
             status: 'confirmed',
             stage: 'preparing',
+            fulfilment: 'delivery',
             payment_method: 'mpesa_stk',
             payment_status: 'paid',
             currency: 'KES',
+            subtotal_cents: 145000,
             total_cents: 161625,
             scheduled_for: null,
             pickup_label: null,
             dropoff_label: 'Rhapta Road, Westlands, Nairobi',
             created_at: '2026-11-10T09:42:17.204+00:00',
+            branch: { branch_id: '0f1e2d3c-4b5a-4968-8776-655443322110', name: 'Westlands' },
+            items: [
+              {
+                line_id: '6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+                item_id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e',
+                name: 'Chicken biryani',
+                variant: 'Large',
+                sku: 'BIR-CHK-L',
+                quantity: 2,
+                unit: null,
+                unit_price_cents: 55000,
+                total_cents: 110000,
+                note: 'Extra kachumbari, please.',
+                message: null,
+              },
+              {
+                line_id: '7b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e',
+                item_id: '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f',
+                name: 'Mango juice',
+                variant: null,
+                sku: 'JUI-MNG',
+                quantity: 1,
+                unit: null,
+                unit_price_cents: 35000,
+                total_cents: 35000,
+                note: null,
+                message: null,
+              },
+            ],
             rider: null,
           },
         ],
@@ -1357,6 +1582,18 @@ export const ENDPOINTS: EndpointDoc[] = [
     },
     responseResources: [
       { schema: 'ApiOrder', title: 'Order', at: 'data.items[]', fields: ORDER_FIELDS },
+      {
+        schema: 'ApiOrderBranch',
+        title: 'Branch',
+        at: 'data.items[].branch',
+        fields: ORDER_BRANCH_FIELDS,
+      },
+      {
+        schema: 'ApiOrderLine',
+        title: 'Order line',
+        at: 'data.items[].items[]',
+        fields: ORDER_LINE_FIELDS,
+      },
       { schema: 'ApiBookingRider', title: 'Rider', at: 'data.items[].rider', fields: RIDER_FIELDS },
       {
         schema: 'ApiBookingRiderLocation',
@@ -1418,18 +1655,50 @@ export const ENDPOINTS: EndpointDoc[] = [
         order: {
           order_id: '0f1e2d3c-4b5a-4697-8a8b-9c0d1e2f3a4b',
           reference: 'NX-261110-0003',
+          channel: 'nexg',
           service: '',
           quantity: 3,
           status: 'completed',
           stage: 'delivered',
+          fulfilment: 'delivery',
           payment_method: 'mpesa_stk',
           payment_status: 'paid',
           currency: 'KES',
+          subtotal_cents: 145000,
           total_cents: 161625,
           scheduled_for: null,
           pickup_label: null,
           dropoff_label: 'Rhapta Road, Westlands, Nairobi',
           created_at: '2026-11-10T09:42:17.204+00:00',
+          branch: { branch_id: '0f1e2d3c-4b5a-4968-8776-655443322110', name: 'Westlands' },
+          items: [
+            {
+              line_id: '6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+              item_id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e',
+              name: 'Chicken biryani',
+              variant: 'Large',
+              sku: 'BIR-CHK-L',
+              quantity: 2,
+              unit: null,
+              unit_price_cents: 55000,
+              total_cents: 110000,
+              note: 'Extra kachumbari, please.',
+              message: null,
+            },
+            {
+              line_id: '7b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e',
+              item_id: '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f',
+              name: 'Mango juice',
+              variant: null,
+              sku: 'JUI-MNG',
+              quantity: 1,
+              unit: null,
+              unit_price_cents: 35000,
+              total_cents: 35000,
+              note: null,
+              message: null,
+            },
+          ],
           rider: {
             first_name: 'Juma',
             vehicle: 'motorbike',
@@ -1443,6 +1712,18 @@ export const ENDPOINTS: EndpointDoc[] = [
     },
     responseResources: [
       { schema: 'ApiOrder', title: 'Order', at: 'data.order', fields: ORDER_FIELDS },
+      {
+        schema: 'ApiOrderBranch',
+        title: 'Branch',
+        at: 'data.order.branch',
+        fields: ORDER_BRANCH_FIELDS,
+      },
+      {
+        schema: 'ApiOrderLine',
+        title: 'Order line',
+        at: 'data.order.items[]',
+        fields: ORDER_LINE_FIELDS,
+      },
       { schema: 'ApiBookingRider', title: 'Rider', at: 'data.order.rider', fields: RIDER_FIELDS },
       {
         schema: 'ApiBookingRiderLocation',
@@ -1540,18 +1821,23 @@ export const ENDPOINTS: EndpointDoc[] = [
         order: {
           order_id: '0f1e2d3c-4b5a-4697-8a8b-9c0d1e2f3a4b',
           reference: 'NX-261123-0007',
+          channel: 'api',
           service: 'airport_transfer',
           quantity: 2,
           status: 'cancelled',
           stage: 'cancelled',
+          fulfilment: 'delivery',
           payment_method: 'on_account',
           payment_status: 'pending',
           currency: 'KES',
+          subtotal_cents: 450000,
           total_cents: 450000,
           scheduled_for: '2026-11-24T06:30:00+03:00',
           pickup_label: 'JKIA Terminal 1A',
           dropoff_label: 'Woodvale Grove, Westlands, Nairobi',
           created_at: '2026-11-23T09:12:40.118+00:00',
+          branch: null,
+          items: [],
           rider: null,
         },
         cancelled: true,
@@ -1561,6 +1847,18 @@ export const ENDPOINTS: EndpointDoc[] = [
     },
     responseResources: [
       { schema: 'ApiOrder', title: 'Order', at: 'data.order', fields: ORDER_FIELDS },
+      {
+        schema: 'ApiOrderBranch',
+        title: 'Branch',
+        at: 'data.order.branch',
+        fields: ORDER_BRANCH_FIELDS,
+      },
+      {
+        schema: 'ApiOrderLine',
+        title: 'Order line',
+        at: 'data.order.items[]',
+        fields: ORDER_LINE_FIELDS,
+      },
       {
         title: 'Cancellation',
         at: 'data',
@@ -1606,6 +1904,200 @@ export const ENDPOINTS: EndpointDoc[] = [
     ],
     since: '2026-11-23',
     source: 'apps/api/app/v1/orders/[id]/cancel/route.ts',
+  },
+  {
+    slug: 'start-order',
+    method: 'POST',
+    host: 'api',
+    path: '/v1/orders/{id}/start',
+    status: 'live',
+    group: 'Orders',
+    title: 'Start preparing an order',
+    summary: 'Tell NexG and the customer your kitchen or store has started a paid order.',
+    description: [
+      'Moves a customer’s order from placed or confirmed to preparing, as Start does in the merchant portal. The customer sees it on their order and booking.status_changed goes to your endpoints (status in_progress, stage preparing).',
+      'An order paid by M-Pesa, card or bank transfer must be paid first: until the money is in, the answer is 409 conflict. Starting an order that is already preparing answers 200 with changed false.',
+    ],
+    auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
+    rateCost: 5,
+    cache: 'no-store',
+    paginated: false,
+    params: orderStepParams('Optional. The body is empty or {}.'),
+    example: { path: { id: '0f1e2d3c-4b5a-4697-8a8b-9c0d1e2f3a4b' } },
+    responseStatus: '200 OK',
+    responseExample: {
+      ok: true,
+      data: {
+        order: customerOrder('in_progress', 'preparing'),
+        changed: true,
+        previous_status: 'confirmed',
+      },
+      meta: { api_version: 'v1' },
+    },
+    responseResources: [
+      ...ORDER_STEP_RESOURCES,
+      { title: 'Step', at: 'data', fields: ORDER_STEP_CHANGED },
+    ],
+    errors: orderStepErrors([
+      {
+        status: 400,
+        code: 'invalid_request',
+        when: 'The id is not a UUID, or a body was sent that is not empty or {}.',
+      },
+      {
+        status: 409,
+        code: 'conflict',
+        when: 'The order is not paid yet, or it is past preparing, cancelled or completed. The message says which.',
+      },
+    ]),
+    notes: ORDER_STEP_NOTES,
+    since: '2026-12-07',
+    source: 'apps/api/app/v1/orders/[id]/start/route.ts',
+  },
+  {
+    slug: 'ready-order',
+    method: 'POST',
+    host: 'api',
+    path: '/v1/orders/{id}/ready',
+    status: 'live',
+    group: 'Orders',
+    title: 'Mark an order ready',
+    summary: 'The order is packed: for a delivery NexG starts finding a rider at once.',
+    description: [
+      'Moves a started order from preparing to ready, as Ready does in the merchant portal. For a delivery NexG starts looking for a rider at once (rider_search true), and booking.rider_assigned follows when one takes it. If the search cannot start, rider_search is false: the order is still ready, and NexG’s operations team sees it waiting for a rider.',
+      'Marking an order ready that is already ready answers 200 with changed false.',
+    ],
+    auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
+    rateCost: 5,
+    cache: 'no-store',
+    paginated: false,
+    params: orderStepParams('Optional. The body is empty or {}.'),
+    example: { path: { id: '0f1e2d3c-4b5a-4697-8a8b-9c0d1e2f3a4b' } },
+    responseStatus: '200 OK',
+    responseExample: {
+      ok: true,
+      data: {
+        order: customerOrder('in_progress', 'ready'),
+        changed: true,
+        previous_status: 'in_progress',
+        rider_search: true,
+      },
+      meta: { api_version: 'v1' },
+    },
+    responseResources: [
+      ...ORDER_STEP_RESOURCES,
+      {
+        title: 'Step',
+        at: 'data',
+        fields: [
+          ...ORDER_STEP_CHANGED,
+          {
+            name: 'rider_search',
+            type: 'boolean',
+            description: 'true when NexG started looking for a rider for this delivery.',
+          },
+        ],
+      },
+    ],
+    errors: orderStepErrors([
+      {
+        status: 400,
+        code: 'invalid_request',
+        when: 'The id is not a UUID, or a body was sent that is not empty or {}.',
+      },
+      {
+        status: 409,
+        code: 'conflict',
+        when: 'The order is not preparing: it has not been started, or it is already on its way, cancelled or completed.',
+      },
+    ]),
+    notes: ORDER_STEP_NOTES,
+    since: '2026-12-07',
+    source: 'apps/api/app/v1/orders/[id]/ready/route.ts',
+  },
+  {
+    slug: 'decline-order',
+    method: 'POST',
+    host: 'api',
+    path: '/v1/orders/{id}/decline',
+    status: 'live',
+    group: 'Orders',
+    title: 'Decline an order',
+    summary: 'Turn down a customer’s order before you start it; a paid order is refunded in full.',
+    description: [
+      'Declines a customer’s order you cannot fill, as Decline does in the merchant portal, with the reason the customer is shown. A paid order is refunded in full at once (refund_cents), and booking.status_changed goes to your endpoints (status cancelled).',
+      'Only an order you have not started can be declined. Once it is preparing, the answer is 409 conflict: NexG support cancels it from there. Declining an order you already declined answers 200 with changed false.',
+    ],
+    auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
+    rateCost: 5,
+    cache: 'no-store',
+    paginated: false,
+    params: orderStepParams('application/json.'),
+    example: {
+      path: { id: '0f1e2d3c-4b5a-4697-8a8b-9c0d1e2f3a4b' },
+      body: { reason: 'out_of_stock', note: 'No biryani left today.' },
+    },
+    requestResources: [
+      {
+        title: 'Decline',
+        at: 'body',
+        fields: [
+          {
+            name: 'reason',
+            type: 'string',
+            description: 'out_of_stock, closing, too_busy, cannot_deliver or other.',
+          },
+          {
+            name: 'note',
+            type: 'string',
+            description:
+              'What the customer reads, in up to 300 characters. Optional, except with other.',
+          },
+        ],
+      },
+    ],
+    responseStatus: '200 OK',
+    responseExample: {
+      ok: true,
+      data: {
+        order: customerOrder('cancelled', 'cancelled'),
+        changed: true,
+        previous_status: 'confirmed',
+        refund_cents: 161625,
+      },
+      meta: { api_version: 'v1' },
+    },
+    responseResources: [
+      ...ORDER_STEP_RESOURCES,
+      {
+        title: 'Step',
+        at: 'data',
+        fields: [
+          ...ORDER_STEP_CHANGED,
+          {
+            name: 'refund_cents',
+            type: 'integer',
+            description:
+              'What NexG refunds the customer, in cents: the whole total for a paid order, 0 otherwise.',
+          },
+        ],
+      },
+    ],
+    errors: orderStepErrors([
+      {
+        status: 400,
+        code: 'invalid_request',
+        when: 'The id is not a UUID, the reason is not one of the five, the note is over 300 characters, or the reason is other with no note.',
+      },
+      {
+        status: 409,
+        code: 'conflict',
+        when: 'The order has been started, completed or cancelled another way (NexG support handles it from there), or the customer has an M-Pesa prompt open right now (wait a minute and try again). The message says which.',
+      },
+    ]),
+    notes: ORDER_STEP_NOTES,
+    since: '2026-12-07',
+    source: 'apps/api/app/v1/orders/[id]/decline/route.ts',
   },
   {
     slug: 'create-order',
@@ -1735,7 +2227,7 @@ export const ENDPOINTS: EndpointDoc[] = [
       'Only on_account is accepted today: the booking is charged to your merchant’s account with NexG. Paying an API booking by M-Pesa or card is not available yet.',
       'Build against it with a test key (nexg_test_…). A test booking is recorded in the sandbox with a TEST- reference and never becomes an order; a booking with a live key is a real order NexG will act on.',
       'With a live key, a service can be booked in a city only once NexG has priced it there. Until then a booking is refused, and the message says so. A test key gets a sample price instead.',
-      'The developer console offers merchant_write on test keys. For a live key that books, ask NexG: it switches on live API bookings for your merchant, with a monthly limit.',
+      'The developer console offers merchant_write on test keys. A live key that books needs two things from NexG: it confirms your connection (the owner asks in the merchant portal, Settings, API and webhooks), and it switches on live API bookings for your merchant, with a monthly limit.',
       'Cancel a booking, free of charge, until a rider is assigned with POST /v1/orders/{id}/cancel.',
       'Merchant keys work only while the merchant may operate: not while it is paused, suspended or delisted, and not while its application is waiting for approval.',
     ],
@@ -1816,18 +2308,23 @@ export const ENDPOINTS: EndpointDoc[] = [
         order: {
           order_id: '7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7',
           reference: 'TEST-261117-A1B2C3',
+          channel: 'api',
           service: 'airport_transfer',
           quantity: 2,
           status: 'confirmed',
           stage: 'confirmed',
+          fulfilment: 'delivery',
           payment_method: 'on_account',
           payment_status: 'pending',
           currency: 'KES',
+          subtotal_cents: 200000,
           total_cents: 200000,
           scheduled_for: '2026-11-18T03:30:00+00:00',
           pickup_label: 'JKIA Terminal 1A',
           dropoff_label: 'Woodvale Grove, Westlands, Nairobi',
           created_at: '2026-11-17T09:12:44.512+00:00',
+          branch: null,
+          items: [],
           rider: null,
         },
         previous_status: 'requested',
@@ -1836,6 +2333,18 @@ export const ENDPOINTS: EndpointDoc[] = [
     },
     responseResources: [
       { schema: 'ApiOrder', title: 'Order', at: 'data.order', fields: ORDER_FIELDS },
+      {
+        schema: 'ApiOrderBranch',
+        title: 'Branch',
+        at: 'data.order.branch',
+        fields: ORDER_BRANCH_FIELDS,
+      },
+      {
+        schema: 'ApiOrderLine',
+        title: 'Order line',
+        at: 'data.order.items[]',
+        fields: ORDER_LINE_FIELDS,
+      },
       {
         title: 'Before the move',
         at: 'data',
@@ -1929,18 +2438,23 @@ export const ENDPOINTS: EndpointDoc[] = [
         order: {
           order_id: '7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7',
           reference: 'TEST-261117-A1B2C3',
+          channel: 'api',
           service: 'airport_transfer',
           quantity: 2,
           status: 'confirmed',
           stage: 'confirmed',
+          fulfilment: 'delivery',
           payment_method: 'on_account',
           payment_status: 'pending',
           currency: 'KES',
+          subtotal_cents: 200000,
           total_cents: 200000,
           scheduled_for: '2026-11-18T03:30:00+00:00',
           pickup_label: 'JKIA Terminal 1A',
           dropoff_label: 'Woodvale Grove, Westlands, Nairobi',
           created_at: '2026-11-17T09:12:44.512+00:00',
+          branch: null,
+          items: [],
           rider: {
             first_name: 'Test',
             vehicle: 'motorbike',
@@ -1955,6 +2469,18 @@ export const ENDPOINTS: EndpointDoc[] = [
     },
     responseResources: [
       { schema: 'ApiOrder', title: 'Order', at: 'data.order', fields: ORDER_FIELDS },
+      {
+        schema: 'ApiOrderBranch',
+        title: 'Branch',
+        at: 'data.order.branch',
+        fields: ORDER_BRANCH_FIELDS,
+      },
+      {
+        schema: 'ApiOrderLine',
+        title: 'Order line',
+        at: 'data.order.items[]',
+        fields: ORDER_LINE_FIELDS,
+      },
       { schema: 'ApiBookingRider', title: 'Rider', at: 'data.order.rider', fields: RIDER_FIELDS },
       {
         title: 'The rider',
@@ -2070,6 +2596,10 @@ export const ENDPOINTS: EndpointDoc[] = [
             created_at: '2026-11-27T09:02:44.903Z',
             driver: null,
             refund_state: null,
+            price_required: false,
+            price_guide: null,
+            deposit: null,
+            workflow: null,
           },
         ],
         next_cursor: null,
@@ -2204,6 +2734,10 @@ export const ENDPOINTS: EndpointDoc[] = [
             location: { latitude: -1.319167, longitude: 36.927778, at: '2026-11-28T03:24:10.000Z' },
           },
           refund_state: null,
+          price_required: false,
+          price_guide: null,
+          deposit: null,
+          workflow: null,
         },
       },
       meta: { api_version: 'v1' },
@@ -2269,6 +2803,8 @@ export const ENDPOINTS: EndpointDoc[] = [
     description: [
       'Confirms a reservation that is waiting for you, a request you can take, or accepts a work request. The answer is the reservation as it is now, and reservation.status_changed goes to your endpoints.',
       'A customer booking on NexG confirms itself once it is paid, so one still waiting for payment is refused with 409.',
+      'A quote, or a trip the customer asked you to price, has price_required true: accept it with final_price_cents. The customer then pays that price in full through NexG, and the booking is confirmed once paid.',
+      'A booking with a workflow (a tour, laundry, made to order, a membership, freight, a service job) is not accepted here: send its next step to POST /v1/reservations/{id}/steps.',
     ],
     auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
     rateCost: 5,
@@ -2286,7 +2822,22 @@ export const ENDPOINTS: EndpointDoc[] = [
       CHANGE_KEY,
     ],
     example: { path: { id: SAMPLE_RESERVATION.id }, body: { expected_version: 2 } },
-    requestResources: [{ title: 'Acceptance', at: 'body', fields: [EXPECTED_VERSION_FIELD] }],
+    requestResources: [
+      {
+        title: 'Acceptance',
+        at: 'body',
+        fields: [
+          EXPECTED_VERSION_FIELD,
+          {
+            name: 'final_price_cents',
+            type: 'integer',
+            nullable: true,
+            description:
+              'Only when price_required is true, and then required: your price in cents, which the customer pays in full.',
+          },
+        ],
+      },
+    ],
     responseStatus: '200 OK',
     responseExample: {
       ok: true,
@@ -2299,7 +2850,7 @@ export const ENDPOINTS: EndpointDoc[] = [
       {
         status: 400,
         code: 'invalid_request',
-        when: 'No Idempotency-Key, or the body is not { expected_version }.',
+        when: 'No Idempotency-Key, or the body is not { expected_version, final_price_cents? }; a quote without final_price_cents; a price for anything that is not waiting for one; or a booking with a workflow.',
       },
       { status: 403, code: 'not_found', when: 'The key is not bound to a merchant.' },
       { status: 404, code: 'not_found', when: 'Your merchant has no reservation with that id.' },
@@ -3107,6 +3658,164 @@ export const ENDPOINTS: EndpointDoc[] = [
     knownIssues: ENGINE_ISSUES,
     since: '2026-11-27',
     source: 'apps/api/app/v1/reservations/[id]/start/route.ts',
+  },
+  {
+    slug: 'reservation-step',
+    method: 'POST',
+    host: 'api',
+    path: '/v1/reservations/{id}/steps',
+    status: 'live',
+    group: 'Reservations',
+    title: 'Take a workflow step',
+    summary:
+      'Move a tour, laundry, made-to-order, membership, freight or service job to its next step.',
+    description: [
+      'Six kinds of booking run through their own steps rather than accept, start and complete: tours, laundry pickup and return, made to order, memberships, freight and service jobs. Their reservation has a workflow with the steps you can take now in workflow.next_steps. Send one as step, with what it needs. The answer is the reservation as it is now; reservation.updated goes to your endpoints, and reservation.status_changed too when its status changes.',
+      'Most steps record what happened in note: Collected two bags. A price step (IssueSpecialistQuote, IssueServiceQuote) sends price_cents, and the customer then pays it in full through NexG. An acceptance step (AcceptTourScope, ApproveProcessingPrice, ...) sends customer_agreed: true once the customer agreed the current price; a laundry load priced after weighing adds workload, processing and return_window. A commitment (ConfirmTour, ConfirmFreightBooking, ...) needs no note, and sends supplier_references when its setup names suppliers.',
+      'The same rules as your NexG merchant portal apply: a step that is not listed is refused with 409, and so is one the customer has not paid for yet.',
+    ],
+    auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
+    rateCost: 5,
+    cache: 'no-store',
+    paginated: false,
+    params: [
+      {
+        name: 'id',
+        in: 'path',
+        type: 'string',
+        required: true,
+        description: 'The reservation’s id.',
+      },
+      keyHeader(
+        'merchant_write',
+        'Test reservations have no workflow yet, so a test key is refused.',
+      ),
+      CHANGE_KEY,
+    ],
+    example: {
+      path: { id: SAMPLE_WORKFLOW_RESERVATION.id },
+      body: {
+        expected_version: 5,
+        step: 'IssueSpecialistQuote',
+        price_cents: 120000,
+        note: 'Weighed 6 kg at KES 200 a kg.',
+      },
+    },
+    requestResources: [
+      {
+        title: 'Step',
+        at: 'body',
+        fields: [
+          EXPECTED_VERSION_FIELD,
+          {
+            name: 'step',
+            type: 'string',
+            description: 'One of the reservation’s workflow.next_steps.',
+          },
+          {
+            name: 'note',
+            type: 'string',
+            nullable: true,
+            description:
+              'What happened, up to 2,000 characters. Needed by every step except a price, an acceptance or a commitment.',
+          },
+          {
+            name: 'price_cents',
+            type: 'integer',
+            nullable: true,
+            description:
+              'IssueSpecialistQuote and IssueServiceQuote: your price for the agreed scope.',
+          },
+          {
+            name: 'findings',
+            type: 'string',
+            nullable: true,
+            description: 'IssueServiceQuote: what the diagnosis found and the work you propose.',
+          },
+          {
+            name: 'parts_required',
+            type: 'boolean',
+            nullable: true,
+            description: 'IssueServiceQuote: whether the work needs parts.',
+          },
+          {
+            name: 'parts_reference',
+            type: 'string',
+            nullable: true,
+            description: 'StartRepair: your reference for the parts being available.',
+          },
+          {
+            name: 'supplier_references',
+            type: 'array',
+            nullable: true,
+            description:
+              'A commitment step: [{ component_id, reference }] for each supplier part your setup lists.',
+          },
+          {
+            name: 'customer_agreed',
+            type: 'boolean',
+            nullable: true,
+            description: 'An acceptance step: true, once the customer agreed the current price.',
+          },
+          {
+            name: 'workload',
+            type: 'number',
+            nullable: true,
+            description:
+              'ApproveProcessingPrice after weighing or counting: the amount in the offering’s unit, for example 6 (kg). With processing and return_window, each { starts_at, ends_at }.',
+          },
+          {
+            name: 'cancelled_booking_id',
+            type: 'string',
+            nullable: true,
+            description: 'RestoreEntitlementCredit: the member’s cancelled session.',
+          },
+        ],
+      },
+    ],
+    responseStatus: '200 OK',
+    responseExample: {
+      ok: true,
+      data: {
+        reservation: {
+          ...SAMPLE_WORKFLOW_RESERVATION,
+          payment_state: 'awaiting_payment',
+          total_cents: 120000,
+          version: 6,
+          workflow: {
+            ...SAMPLE_WORKFLOW_RESERVATION.workflow,
+            state: 'QUOTED',
+            next_steps: ['ApproveProcessingPrice', 'RequestSpecialistCancellation'],
+          },
+        },
+      },
+      meta: { api_version: 'v1' },
+    },
+    responseResources: RESERVATION_RESOURCES,
+    errors: [
+      ...credentialErrors('merchant_write', false),
+      {
+        status: 400,
+        code: 'invalid_request',
+        when: 'No Idempotency-Key, an unknown field, a step that needs a note or a price without one, or a booking with no workflow.',
+      },
+      {
+        status: 403,
+        code: 'not_found',
+        when: 'The key is not bound to a merchant, or it is a test key.',
+      },
+      { status: 404, code: 'not_found', when: 'Your merchant has no reservation with that id.' },
+      {
+        status: 409,
+        code: 'conflict',
+        when: 'The step is not in workflow.next_steps, the reservation changed since you read it, or the customer has not paid yet.',
+      },
+      ...ENGINE_ERRORS,
+    ],
+    warning: ENGINE_WARNING,
+    knownIssues: ENGINE_ISSUES,
+    since: '2026-12-07',
+    source: 'apps/api/app/v1/reservations/[id]/steps/route.ts',
   },
   {
     slug: 'complete-reservation',

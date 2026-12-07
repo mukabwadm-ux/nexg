@@ -128,6 +128,11 @@ export function checkReservation(value: unknown) {
   const reservation: Record<string, unknown> = {
     driver: null,
     refund_state: null,
+    // 7 Dec 2026: quotes priced on accept, rental deposits and workflow steps.
+    price_required: false,
+    price_guide: null,
+    deposit: null,
+    workflow: null,
     ...(value as Record<string, unknown>),
   };
   const trip = reservation.trip as Record<string, unknown> | null | undefined;
@@ -289,13 +294,22 @@ const SANDBOX_ACTIONS = new Set(['accept', 'decline', 'driver']);
 
 /**
  * POST /v1/reservations/{id}/accept, /decline, /reschedule, /start,
- * /complete, /cancel and PUT /driver: the engine for a live key, the sandbox
- * for a test key. Every one carries the version read and an Idempotency-Key.
+ * /complete, /cancel, /steps and PUT /driver: the engine for a live key, the
+ * sandbox for a test key. Every one carries the version read and an
+ * Idempotency-Key.
  */
 export async function reservationAction<S extends z.ZodTypeAny>(
   request: Request,
   id: string,
-  action: 'accept' | 'decline' | 'driver' | 'reschedule' | 'start' | 'complete' | 'cancel',
+  action:
+    | 'accept'
+    | 'decline'
+    | 'driver'
+    | 'reschedule'
+    | 'start'
+    | 'complete'
+    | 'cancel'
+    | 'steps',
   schema: S,
 ): Promise<Response> {
   const auth = await authorize(
@@ -317,6 +331,24 @@ export async function reservationAction<S extends z.ZodTypeAny>(
   if (body instanceof Response) return body;
 
   if (credential.environment === 'test') {
+    // Test reservations are trips with their price already set: no workflow, no quote.
+    if (action === 'steps') {
+      return jsonError(
+        'not_found',
+        'Test reservations have no workflow steps yet. Try steps with a live key on your own business.',
+        { status: 403 },
+      );
+    }
+    if (
+      action === 'accept' &&
+      (body as { final_price_cents?: unknown }).final_price_cents !== undefined
+    ) {
+      return jsonError(
+        'invalid_request',
+        'final_price_cents is only for a quote whose price_required is true.',
+        { fields: { final_price_cents: 'Leave it out: this reservation has its price.' } },
+      );
+    }
     if (!UUID.test(id)) return jsonError('not_found', 'Reservation not found');
     const { data, error } = SANDBOX_ACTIONS.has(action)
       ? await sandbox().rpc(SANDBOX.act, {

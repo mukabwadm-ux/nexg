@@ -2,6 +2,7 @@ import { NexgApiError, NexgConnectionError } from './errors.js';
 import type {
   ApiOffering,
   ApiOrder,
+  OrderDecline,
   ApiReservation,
   ApiResource,
   ApiService,
@@ -11,6 +12,7 @@ import type {
   OfferingCreate,
   OfferingUpdate,
   ReservationCreate,
+  ReservationStep,
   ResourceCreate,
   TestReservationRequest,
   BookingReceipt,
@@ -273,6 +275,45 @@ export class NexgClient {
           retry: 'safe',
         },
       ),
+    /**
+     * POST /v1/orders/{id}/start: your kitchen or store has started a
+     * customer's order, as Start in the merchant portal. An order paid by
+     * M-Pesa, card or bank transfer must be paid first (409 until it is).
+     * Starting twice answers changed: false, so it is retried like a read.
+     * Live keys only.
+     */
+    start: (id: string) =>
+      this.call<{ order: ApiOrder; changed: boolean; previous_status: BookingStatus }>(
+        'POST',
+        `/v1/orders/${encodeURIComponent(id)}/start`,
+        { retry: 'safe' },
+      ),
+    /**
+     * POST /v1/orders/{id}/ready: packed. For a delivery NexG starts finding
+     * a rider (rider_search). Live keys only.
+     */
+    ready: (id: string) =>
+      this.call<{
+        order: ApiOrder;
+        changed: boolean;
+        previous_status: BookingStatus;
+        rider_search: boolean;
+      }>('POST', `/v1/orders/${encodeURIComponent(id)}/ready`, { retry: 'safe' }),
+    /**
+     * POST /v1/orders/{id}/decline: turn down a customer's order before you
+     * start it, with the reason they are shown (`other` needs a note). A paid
+     * order is refunded in full (refund_cents). Live keys only.
+     */
+    decline: (id: string, decline: OrderDecline) =>
+      this.call<{
+        order: ApiOrder;
+        changed: boolean;
+        previous_status: BookingStatus;
+        refund_cents: number;
+      }>('POST', `/v1/orders/${encodeURIComponent(id)}/decline`, {
+        body: decline,
+        retry: 'safe',
+      }),
   };
 
   /**
@@ -299,13 +340,42 @@ export class NexgClient {
       ),
     /**
      * POST /v1/reservations/{id}/accept: confirm one that is waiting for you.
-     * expectedVersion is the version you read; a newer one answers 409.
+     * expectedVersion is the version you read; a newer one answers 409. When
+     * the reservation shows price_required, pass finalPriceCents: the
+     * customer then pays that price in full.
      */
-    accept: (id: string, expectedVersion: number, options: ChangeOptions = {}) =>
+    accept: (
+      id: string,
+      expectedVersion: number,
+      options: ChangeOptions & { finalPriceCents?: number } = {},
+    ) =>
       this.change<{ reservation: ApiReservation }>(
         'POST',
         `/v1/reservations/${encodeURIComponent(id)}/accept`,
-        { expected_version: expectedVersion },
+        {
+          expected_version: expectedVersion,
+          ...(options.finalPriceCents === undefined
+            ? {}
+            : { final_price_cents: options.finalPriceCents }),
+        },
+        options,
+      ),
+    /**
+     * POST /v1/reservations/{id}/steps: one step of a tour, laundry, made to
+     * order, membership, freight or service job workflow. The step is one of
+     * the reservation's workflow.next_steps. Live keys only.
+     */
+    step: (
+      id: string,
+      expectedVersion: number,
+      step: string,
+      fields: Omit<ReservationStep, 'expected_version' | 'step'> = {},
+      options: ChangeOptions = {},
+    ) =>
+      this.change<{ reservation: ApiReservation }>(
+        'POST',
+        `/v1/reservations/${encodeURIComponent(id)}/steps`,
+        { ...fields, expected_version: expectedVersion, step },
         options,
       ),
     /** POST /v1/reservations/{id}/decline: decline one that is still waiting and unpaid. */

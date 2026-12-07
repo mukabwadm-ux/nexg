@@ -70,6 +70,10 @@ const RESERVATION = {
   created_at: '2026-11-27T09:02:44.903Z',
   driver: null,
   refund_state: null,
+  price_required: false,
+  price_guide: null,
+  deposit: null,
+  workflow: null,
 };
 /** A sandbox reservation, as rpc_reservation_read_api_test answers it. */
 const TEST_RESERVATION = {

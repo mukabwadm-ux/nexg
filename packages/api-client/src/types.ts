@@ -32,6 +32,26 @@ export type ApiBookingRiderLocation = {
 export type ApiOrder = {
   /** requested, confirmed, in_progress, completed or cancelled. */
   status: 'requested' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
+  /** What the customer ordered. Empty for a service you booked. */
+  items: {
+    name: string;
+    /** The words for a gift card. */
+    message: string | null;
+    quantity: number;
+    /** The customer's note on this line. */
+    note: string | null;
+    total_cents: number;
+    line_id: string;
+    /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
+    item_id: string | null;
+    /** The version chosen, for example `Large · Red`. */
+    variant: string | null;
+    /** Your own code on that version, as you set it in your catalogue. */
+    sku: string | null;
+    /** What one counts as, for example `kg` or `bunch`. */
+    unit: string | null;
+    unit_price_cents: number;
+  }[];
   order_id: string;
   currency: 'KES';
   service: string;
@@ -42,10 +62,21 @@ export type ApiOrder = {
   payment_method: string;
   reference: string;
   total_cents: number;
+  /** `nexg`: a customer ordered on NexG. `api`: a service you booked with POST /v1/orders. */
+  channel: 'nexg' | 'api';
   /** Where the booking is in its own workflow, for example `picked_up`. */
   stage: string;
+  /** `delivery`, `pickup` (the customer collects it) or `digital`. */
+  fulfilment: string;
   payment_status: string;
+  /** What the lines come to, before NexG's fees. */
+  subtotal_cents: number;
   created_at: string;
+  /** The branch that prepares it. Null for a service you booked. */
+  branch: {
+    name: string | null;
+    branch_id: string;
+  } | null;
   /** Who is carrying it, once a rider has the delivery job. Null until then, and after a cancellation. */
   rider: {
     first_name: string;
@@ -62,6 +93,36 @@ export type ApiOrder = {
       longitude: number;
     } | null;
   } | null;
+};
+
+export type ApiOrderBranch = {
+  name: string | null;
+  branch_id: string;
+};
+
+export type ApiOrderLine = {
+  name: string;
+  /** The words for a gift card. */
+  message: string | null;
+  quantity: number;
+  /** The customer's note on this line. */
+  note: string | null;
+  total_cents: number;
+  line_id: string;
+  /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
+  item_id: string | null;
+  /** The version chosen, for example `Large · Red`. */
+  variant: string | null;
+  /** Your own code on that version, as you set it in your catalogue. */
+  sku: string | null;
+  /** What one counts as, for example `kg` or `bunch`. */
+  unit: string | null;
+  unit_price_cents: number;
+};
+
+export type OrderDecline = {
+  reason: 'other' | 'out_of_stock' | 'closing' | 'too_busy' | 'cannot_deliver';
+  note?: string;
 };
 
 export type ApiClosure = {
@@ -119,6 +180,16 @@ export type ApiReservation = {
   id: string;
   /** requested, confirmed, in_progress, completed or cancelled. */
   status: 'requested' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
+  /** A tour, laundry, made-to-order, membership, freight or service job runs through its own steps. Null for every other kind of booking. */
+  workflow: {
+    /** The workflow's own word, for example `RECEIVED_FOR_PROCESSING` or `IN_TRANSIT`. */
+    state: string;
+    summary: string | null;
+    /** The steps it can take now, for example `ConfirmGoodsCollected`. Empty once it is finished. */
+    next_steps: string[];
+    /** The scope (itinerary, specification or setup) version a price or acceptance refers to. */
+    scope_version: number | null;
+  } | null;
   currency: 'KES';
   starts_at: string | null;
   ends_at: string | null;
@@ -192,6 +263,19 @@ export type ApiReservation = {
   } | null;
   /** `review_required`: it was paid and then cancelled, and NexG refunds the customer. */
   refund_state: string | null;
+  /** true: a quote or a trip priced per request, still waiting for the business's price. Accept it with `final_price_cents`; the customer then pays that price in full through NexG. */
+  price_required: boolean;
+  /** The range the business gave as a guide for a quote. Null for anything else. */
+  price_guide: {
+    min_cents: number;
+    max_cents: number;
+  } | null;
+  /** A rental's deposit, paid with it and owed back once it is returned. */
+  deposit: {
+    amount_cents: number;
+    /** true: it was returned, and NexG Finance owes the deposit back to the customer. */
+    return_due: boolean;
+  } | null;
 };
 
 export type ApiReservationDriver = {
@@ -207,6 +291,16 @@ export type ApiReservationDriver = {
     latitude: number;
     longitude: number;
   } | null;
+};
+
+export type ApiReservationWorkflow = {
+  /** The workflow's own word, for example `RECEIVED_FOR_PROCESSING` or `IN_TRANSIT`. */
+  state: string;
+  summary: string | null;
+  /** The steps it can take now, for example `ConfirmGoodsCollected`. Empty once it is finished. */
+  next_steps: string[];
+  /** The scope (itinerary, specification or setup) version a price or acceptance refers to. */
+  scope_version: number | null;
 };
 
 export type ApiReservationSummary = {
@@ -347,6 +441,42 @@ export type ReservationCreate = {
   ticket_type_id?: string;
   /** true: hold the time, waiting for you to accept it. */
   hold?: boolean;
+};
+
+export type ReservationStep = {
+  expected_version: number;
+  step: string;
+  /** What happened, kept with the booking. Needed by every step except a price, an acceptance or a commitment. */
+  note?: string;
+  /** IssueSpecialistQuote and IssueServiceQuote: the price for the agreed scope. */
+  price_cents?: number;
+  /** IssueServiceQuote: what the diagnosis found and the work proposed. */
+  findings?: string;
+  /** IssueServiceQuote: whether parts are needed. */
+  parts_required?: boolean;
+  /** StartRepair: your reference for the parts being available. */
+  parts_reference?: string;
+  /** Commitments (ConfirmTour, ConfirmFreightBooking, ...): your reference for each supplier part. */
+  supplier_references?: {
+    reference: string;
+    component_id: string;
+  }[];
+  /** Acceptance steps (AcceptTourScope, ApproveProcessingPrice, ...): the customer agreed the current price. */
+  customer_agreed?: true;
+  /** ApproveProcessingPrice after an assessment: when it will be processed. */
+  processing?: {
+    starts_at: string;
+    ends_at: string;
+  };
+  /** ApproveProcessingPrice after an assessment: when it goes back. */
+  return_window?: {
+    starts_at: string;
+    ends_at: string;
+  };
+  /** ApproveProcessingPrice after an assessment: the assessed amount, in the offering's unit (for example kg). */
+  workload?: number;
+  /** RestoreEntitlementCredit: the member's cancelled session. */
+  cancelled_booking_id?: string;
 };
 
 export type ResourceCreate = {
@@ -594,6 +724,26 @@ export type WebhookEvent = {
     booking?: {
       /** requested, confirmed, in_progress, completed or cancelled. */
       status: 'requested' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
+      /** What the customer ordered. Empty for a service you booked. */
+      items: {
+        name: string;
+        /** The words for a gift card. */
+        message: string | null;
+        quantity: number;
+        /** The customer's note on this line. */
+        note: string | null;
+        total_cents: number;
+        line_id: string;
+        /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
+        item_id: string | null;
+        /** The version chosen, for example `Large · Red`. */
+        variant: string | null;
+        /** Your own code on that version, as you set it in your catalogue. */
+        sku: string | null;
+        /** What one counts as, for example `kg` or `bunch`. */
+        unit: string | null;
+        unit_price_cents: number;
+      }[];
       order_id: string;
       currency: 'KES';
       service: string;
@@ -604,10 +754,21 @@ export type WebhookEvent = {
       payment_method: string;
       reference: string;
       total_cents: number;
+      /** `nexg`: a customer ordered on NexG. `api`: a service you booked with POST /v1/orders. */
+      channel: 'nexg' | 'api';
       /** Where the booking is in its own workflow, for example `picked_up`. */
       stage: string;
+      /** `delivery`, `pickup` (the customer collects it) or `digital`. */
+      fulfilment: string;
       payment_status: string;
+      /** What the lines come to, before NexG's fees. */
+      subtotal_cents: number;
       created_at: string;
+      /** The branch that prepares it. Null for a service you booked. */
+      branch: {
+        name: string | null;
+        branch_id: string;
+      } | null;
       /** Who is carrying it, once a rider has the delivery job. Null until then, and after a cancellation. */
       rider: {
         first_name: string;

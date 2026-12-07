@@ -101,8 +101,8 @@ export default function EndpointPage({ params }: { params: { slug: string } }) {
             <Callout tone="soon" title="Not served yet">
               <p>
                 This endpoint is designed but not live. Nothing here works against api.nexgapp.com
-                today; the request and response below are the planned shape and may change. It
-                will appear in the <A href="/docs/changelog">changelog</A> when it ships.
+                today; the request and response below are the planned shape and may change. It will
+                appear in the <A href="/docs/changelog">changelog</A> when it ships.
               </p>
             </Callout>
           ) : null}
@@ -199,7 +199,10 @@ export default function EndpointPage({ params }: { params: { slug: string } }) {
               {endpoint.responseResources.map((resource) => (
                 <div key={resource.at}>
                   <H3>
-                    {resource.title} <span className="text-muted-light font-mono text-sm font-semibold">{resource.at}</span>
+                    {resource.title}{' '}
+                    <span className="text-muted-light font-mono text-sm font-semibold">
+                      {resource.at}
+                    </span>
                   </H3>
                   <FieldList fields={resource.fields} />
                 </div>
@@ -213,13 +216,13 @@ export default function EndpointPage({ params }: { params: { slug: string } }) {
               <P className="text-sm">
                 {endpoint.host === 'api' ? (
                   <>
-                    Every error has the same shape; see <A href="/docs/errors">Errors</A>. Branch
-                    on <C>error.code</C> and the HTTP status, never on the message.
+                    Every error has the same shape; see <A href="/docs/errors">Errors</A>. Branch on{' '}
+                    <C>error.code</C> and the HTTP status, never on the message.
                   </>
                 ) : (
                   <>
-                    The webhook answers <C>{'{ "ok": false, "reason": "…" }'}</C>. The status
-                    tells the sender whether to retry; see{' '}
+                    The webhook answers <C>{'{ "ok": false, "reason": "…" }'}</C>. The status tells
+                    the sender whether to retry; see{' '}
                     <A href="/docs/webhooks#responses-and-retries">Webhooks</A>.
                   </>
                 )}
