@@ -18,6 +18,7 @@ import {
   starterDesign,
   supabaseCodeTemplate,
   supabaseRecoveryTemplate,
+  supabaseConfirmSignupTemplate,
 } from './email-design';
 import { fillSupabaseTemplate, sampleEmail } from './email-samples';
 
@@ -74,6 +75,17 @@ describe('purposes', () => {
       ['form_rider', 'forms.alert'],
       ['receipt', 'guest.receipt'],
       ['invoice_sent', 'finance.document'],
+      ['bell_merchant.application_changes_requested', 'merchant.documents_needed'],
+      ['bell_merchant.documents_returned', 'merchant.documents_needed'],
+      ['bell_merchant.application_rejected', 'merchant.not_approved'],
+      ['bell_merchant.vacancy_saved', 'careers.employer'],
+      ['bell_merchant.job_application_updated', 'careers.employer'],
+      ['stay_review_request', 'guest.stay_review'],
+      ['stay_review_reminder', 'guest.stay_review'],
+      ['concierge_pay_link', 'guest.pay_link'],
+      ['bell_booking.driver_assigned', 'guest.booking'],
+      ['comms.campaign', 'comms.message'],
+      ['comms.wf', 'comms.message'],
       ['anything_else', 'all'],
     ];
     for (const [template, purpose] of cases) {
@@ -246,6 +258,9 @@ describe('Supabase emails', () => {
 
   it('are the files in supabase/templates (run node scripts/sync-email-design.mjs)', () => {
     expect(repo('supabase/templates/otp-code.html')).toBe(`${supabaseCodeTemplate()}\n`);
+    expect(repo('supabase/templates/confirm-signup.html')).toBe(
+      `${supabaseConfirmSignupTemplate()}\n`,
+    );
     expect(repo('supabase/templates/password-recovery.html')).toBe(
       `${supabaseRecoveryTemplate()}\n`,
     );
