@@ -1915,7 +1915,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     title: 'Start preparing an order',
     summary: 'Tell NexG and the customer your kitchen or store has started a paid order.',
     description: [
-      'Moves a customer’s order from placed or confirmed to preparing, as Start does in the merchant portal. The customer sees it on their order and booking.status_changed goes to your endpoints (status in_progress, stage preparing).',
+      'Moves a customer’s order from placed or confirmed to preparing, as Start does in the merchant portal. The customer sees it on their order. Its status stays confirmed (stage preparing): booking.status_changed goes to your endpoints if it was still requested, booking.stage_changed if it was already confirmed.',
       'An order paid by M-Pesa, card or bank transfer must be paid first: until the money is in, the answer is 409 conflict. Starting an order that is already preparing answers 200 with changed false.',
     ],
     auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
@@ -1928,7 +1928,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     responseExample: {
       ok: true,
       data: {
-        order: customerOrder('in_progress', 'preparing'),
+        order: customerOrder('confirmed', 'preparing'),
         changed: true,
         previous_status: 'confirmed',
       },
@@ -1977,9 +1977,9 @@ export const ENDPOINTS: EndpointDoc[] = [
     responseExample: {
       ok: true,
       data: {
-        order: customerOrder('in_progress', 'ready'),
+        order: customerOrder('confirmed', 'ready'),
         changed: true,
-        previous_status: 'in_progress',
+        previous_status: 'confirmed',
         rider_search: true,
       },
       meta: { api_version: 'v1' },

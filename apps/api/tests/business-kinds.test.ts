@@ -18,7 +18,9 @@ describe('every kind of business has its guide', () => {
   });
 
   it('gives every subcategory a guide', () => {
-    const orphans = subcategories.filter((sub) => !sub.kind).map((sub) => `${sub.id} (${sub.model})`);
+    const orphans = subcategories
+      .filter((sub) => !sub.kind)
+      .map((sub) => `${sub.id} (${sub.model})`);
     expect(orphans).toEqual([]);
   });
 

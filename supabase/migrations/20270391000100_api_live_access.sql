@@ -47,14 +47,16 @@ alter table public.api_live_access enable row level security;
 revoke all on public.api_live_access from public, anon, authenticated;
 grant select, insert, update, delete on public.api_live_access to service_role;
 
+-- Registered under 'settings', like api.key_issued (20261112000100): the console's
+-- API section belongs to Settings. Events still log module 'api'.
 insert into audit.action_registry
   (action, module, default_severity, needs_review, two_person, money, description)
 values
-  ('api.live_access_requested', 'api', 'notice', false, false, false,
+  ('api.live_access_requested', 'settings', 'notice', false, false, false,
    'A merchant owner asked NexG to switch on live changes through the API'),
-  ('api.live_access_confirmed', 'api', 'notice', false, false, false,
+  ('api.live_access_confirmed', 'settings', 'notice', false, false, false,
    'NexG confirmed a merchant''s API connection: its live keys may make changes'),
-  ('api.live_access_refused', 'api', 'high', false, false, false,
+  ('api.live_access_refused', 'settings', 'high', false, false, false,
    'NexG refused or withdrew a merchant''s live API changes; its live change keys were revoked');
 
 -- ═══════════════════════════════════════════════════════════════ reading

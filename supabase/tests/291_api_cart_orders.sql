@@ -132,7 +132,7 @@ select is(
   (select concat_ws('|', r ->> 'changed', r ->> 'previous_status', r #>> '{order,stage}', r #>> '{order,status}')
      from (select public.rpc_order_step_api('cart-live-key-0000000000000000000000',
              (select id from t where k = 'paid'), 'start') as r) x),
-  'true|requested|preparing|in_progress',
+  'true|requested|preparing|confirmed',
   'the till starts a paid order');
 select is(
   (select r ->> 'changed'
@@ -167,8 +167,8 @@ select throws_ok(
   '22023', 'Choose why: out of stock, closing, too busy, cannot deliver there, or other.',
   'a decline needs a reason from the list');
 select is(
-  (select concat_ws('|', r #>> '{order,status}', (r ->> 'refund_cents')::bigint
-                       = (select total_cents from public.order where id = (select id from t where k = 'declined')))
+  (select concat_ws('|', r #>> '{order,status}', ((r ->> 'refund_cents')::bigint
+                       = (select total_cents from public.order where id = (select id from t where k = 'declined')))::text)
      from (select public.rpc_order_step_api('cart-live-key-0000000000000000000000',
              (select id from t where k = 'declined'), 'decline', 'out_of_stock', 'No pilau left') as r) x),
   'cancelled|true',
