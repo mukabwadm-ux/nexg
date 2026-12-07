@@ -23,6 +23,8 @@ import * as React from 'react';
 
 import { Logo } from '@/components/logo';
 
+import { navAllowed, type MerchantShape } from '@/lib/merchant-shape';
+
 import { AccountMenu } from './account-menu';
 import { MerchantSideNav } from './nav-links';
 import { WorkspaceMobileNavigation } from './workspace/mobile-navigation';
@@ -63,15 +65,18 @@ export function merchantNav({
   unreadMessages,
   documentsToDo,
   openDisputes,
+  shape,
 }: {
   live: boolean;
   ordersOpen: number;
   unreadMessages: number;
   documentsToDo: number;
   openDisputes: number;
+  /** What the business does (lib/merchant-shape): hides Orders, Bookings or Calendar it does not use. */
+  shape?: MerchantShape;
 }): MerchantNavItem[] {
   const i = (n: React.ReactNode) => n;
-  return [
+  const items: MerchantNavItem[] = [
     { href: '/merchant', label: 'Dashboard', icon: i(<LayoutDashboard className="h-4 w-4" />) },
     {
       href: '/merchant/orders',
@@ -136,6 +141,7 @@ export function merchantNav({
     { href: '/merchant/settings', label: 'Settings', icon: i(<Settings className="h-4 w-4" />) },
     { href: '/merchant/support', label: 'Support', icon: i(<HelpCircle className="h-4 w-4" />) },
   ];
+  return shape ? items.filter((item) => navAllowed(item.href, shape)) : items;
 }
 
 export function MerchantShell({

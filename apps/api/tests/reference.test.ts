@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   ApiBookingRider,
+  ApiOrderBranch,
+  ApiOrderLine,
   ApiBookingRiderLocation,
   ApiClosure,
   ApiDeparture,
@@ -13,6 +15,7 @@ import {
   ApiOrder,
   ApiReservation,
   ApiReservationDriver,
+  ApiReservationWorkflow,
   ApiReservationOffering,
   ApiReservationTrip,
   ApiResource,
@@ -24,6 +27,8 @@ import {
   OfferingUpdate,
   ReservationAccept,
   ReservationCancel,
+  ReservationStep,
+  OrderDecline,
   ReservationCheckIn,
   ReservationComplete,
   ReservationCreate,
@@ -109,11 +114,14 @@ const SCHEMAS = {
   ApiService,
   ApiOrder,
   ApiBookingRider,
+  ApiOrderBranch,
+  ApiOrderLine,
   ApiBookingRiderLocation,
   ApiReservation,
   ApiReservationOffering,
   ApiReservationTrip,
   ApiReservationDriver,
+  ApiReservationWorkflow,
   ApiOffering,
   ApiDeparture,
   ApiResource,
@@ -321,6 +329,23 @@ describe('the documented shapes match @nexg/contracts/api', () => {
     ).not.toThrow();
   });
 
+  it('the examples for a till taking order steps follow their contracts', () => {
+    const step = (extra: z.ZodRawShape) =>
+      envelope(
+        z
+          .object({ order: ApiOrder, changed: z.boolean(), previous_status: z.string(), ...extra })
+          .strict(),
+      );
+    expect(() => step({}).parse(endpoint('start-order').responseExample)).not.toThrow();
+    expect(() =>
+      step({ rider_search: z.boolean() }).parse(endpoint('ready-order').responseExample),
+    ).not.toThrow();
+    expect(() => OrderDecline.parse(endpoint('decline-order').example.body)).not.toThrow();
+    expect(() =>
+      step({ refund_cents: z.number().int() }).parse(endpoint('decline-order').responseExample),
+    ).not.toThrow();
+  });
+
   it('the examples for running bookings follow their contracts', () => {
     const one = envelope(z.object({ reservation: ApiReservation }).strict());
     const cases = [
@@ -330,6 +355,7 @@ describe('the documented shapes match @nexg/contracts/api', () => {
       ['start-reservation', ReservationStart],
       ['complete-reservation', ReservationComplete],
       ['cancel-reservation', ReservationCancel],
+      ['reservation-step', ReservationStep],
     ] as const;
     for (const [slug, request] of cases) {
       expect(() => request.parse(endpoint(slug).example.body), slug).not.toThrow();

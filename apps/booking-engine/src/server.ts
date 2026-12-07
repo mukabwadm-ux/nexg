@@ -19,6 +19,8 @@ import {
   platformDeparture,
   platformDriver,
   platformDriverLocation,
+  platformStep,
+  setDriver,
   platformOfferings,
   platformRemoveClosure,
   platformReschedule,
@@ -191,7 +193,7 @@ export function createBookingServer(engine: BookingEngine, secret: string) {
               await engine.platformReservation(identity, decodeURIComponent(reservation[1]!)),
             );
           const act = path.match(
-            /^\/v1\/platform\/reservations\/([^/]+)\/(accept|decline|driver|reschedule|start|complete|cancel)$/,
+            /^\/v1\/platform\/reservations\/([^/]+)\/(accept|decline|driver|reschedule|start|complete|cancel|steps)$/,
           );
           if (act) {
             const id = decodeURIComponent(act[1]!);
@@ -204,6 +206,13 @@ export function createBookingServer(engine: BookingEngine, secret: string) {
             const step = steps[act[2] as keyof typeof steps];
             if (step && req.method === 'POST')
               return respond(res, 200, await step(engine, identity, id, await body(req), key));
+            // One step of a specialist booking's own workflow (NexG API, 7 Dec 2026).
+            if (act[2] === 'steps' && req.method === 'POST')
+              return respond(
+                res,
+                200,
+                await platformStep(engine, identity, id, await body(req), key),
+              );
             if (act[2] === 'accept' && req.method === 'POST')
               return respond(
                 res,
@@ -424,6 +433,13 @@ export function createBookingServer(engine: BookingEngine, secret: string) {
             availabilityOptions,
           ),
         );
+      // The business's calendar sets or clears a transfer's driver (gap 12, 3 Dec 2026).
+      const driver = path.match(/^\/v1\/bookings\/([^/]+)\/driver$/);
+      if (driver && req.method === 'PUT') {
+        const id = decodeURIComponent(driver[1]!);
+        await setDriver(engine, identity, id, await body(req), key);
+        return respond(res, 200, await engine.merchantBooking(identity, id));
+      }
       if (path === '/v1/bookings' && req.method === 'POST')
         return respond(res, 201, await engine.createBooking(identity, await body(req), key));
       const mutation = path.match(

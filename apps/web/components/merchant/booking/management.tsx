@@ -3,7 +3,13 @@
 import { useState } from 'react';
 import { fromKenyaInput, kenyaDateLabel, kenyaTime, localDateTime } from './format';
 import { buttonClass, Field, inputClass, primaryClass } from './panel';
+import { formatTicketTypes, parseTicketTypes } from './ticket-types';
 import type { BookingOccurrence, BookingOffering, BookingResource } from './types';
+
+/** Rentals take a deposit with the rental, refunded on return (gap 11). */
+const RENTED = new Set(['ASSET_INTERVAL', 'STORAGE']);
+/** Models whose offerings can have ticket types (the engine's TICKET_MODELS). */
+const TICKETED = new Set(['SESSION_CAPACITY', 'TOUR', 'SPACE_RESERVATION', 'APPOINTMENT']);
 
 export function ManageItemForm({
   item,
@@ -26,12 +32,49 @@ export function ManageItemForm({
 }) {
   const [name, setName] = useState(item.name);
   const [active, setActive] = useState(item.active);
+  const offering = kind === 'offering' ? (item as BookingOffering) : null;
+  const ticketed = !!offering && TICKETED.has(offering.model);
+  const [tickets, setTickets] = useState(formatTicketTypes(offering?.ticketTypes));
+  const [ticketError, setTicketError] = useState<string | null>(null);
+  const rented = !!offering && RENTED.has(offering.model);
+  const [deposit, setDeposit] = useState(
+    offering?.rentalTerms?.depositMinor ? String(offering.rentalTerms.depositMinor / 100) : '',
+  );
   return (
     <form
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void onSave({ name, active, expectedVersion: item.version ?? 1 });
+        let ticketTypes;
+        if (ticketed) {
+          try {
+            ticketTypes = tickets.trim() ? parseTicketTypes(tickets, offering?.ticketTypes) : null;
+          } catch (e) {
+            setTicketError(e instanceof Error ? e.message : 'Check the ticket types.');
+            return;
+          }
+        }
+        setTicketError(null);
+        void onSave({
+          name,
+          active,
+          expectedVersion: item.version ?? 1,
+          ...(ticketed ? { ticketTypes } : {}),
+          ...(rented
+            ? {
+                rentalTerms:
+                  Number(deposit) > 0
+                    ? {
+                        ...offering?.rentalTerms,
+                        depositMinor: Math.round(Number(deposit) * 100),
+                        terms:
+                          offering?.rentalTerms?.terms ??
+                          'The deposit is paid with the rental and refunded on return, less any agreed deductions.',
+                      }
+                    : null,
+              }
+            : {}),
+        });
       }}
     >
       <Field label="Name">
@@ -52,6 +95,40 @@ export function ManageItemForm({
         />
         Available for new bookings
       </label>
+      {rented ? (
+        <Field label="Deposit in KES (optional)">
+          <input
+            className={inputClass}
+            inputMode="numeric"
+            value={deposit}
+            onChange={(e) => setDeposit(e.target.value.replace(/[^\d.]/g, ''))}
+            placeholder="e.g. 20000"
+          />
+          <span className="text-muted mt-1 block text-xs">
+            Paid with the rental through NexG and refunded when it is returned.
+          </span>
+        </Field>
+      ) : null}
+      {ticketed ? (
+        <Field label="Ticket types (optional)">
+          <textarea
+            className={inputClass}
+            rows={4}
+            value={tickets}
+            placeholder={'Regular | 1500\nVIP | 4000 | 4'}
+            onChange={(e) => setTickets(e.target.value)}
+          />
+          <span className="text-muted mt-1 block text-xs">
+            One per line: name | price in KES | most per booking (optional). Customers choose one
+            when they book.
+          </span>
+          {ticketError ? (
+            <span role="alert" className="text-danger mt-1 block text-xs">
+              {ticketError}
+            </span>
+          ) : null}
+        </Field>
+      ) : null}
       <p className="text-muted text-xs leading-relaxed">
         Existing booking records stay in your history. Structural changes to capacity, pricing or
         fulfilment need a new {kind === 'resource' ? 'resource' : 'offering'} revision.

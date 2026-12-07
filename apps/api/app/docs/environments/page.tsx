@@ -48,7 +48,11 @@ export default function EnvironmentsPage() {
       <Table
         head={['What', 'URL', 'Notes']}
         rows={[
-          ['The API', <C key="u">https://api.nexgapp.com/v1</C>, 'Every endpoint in the reference.'],
+          [
+            'The API',
+            <C key="u">https://api.nexgapp.com/v1</C>,
+            'Every endpoint in the reference.',
+          ],
           [
             'Callbacks to NexG',
             <C key="u">https://nexgapp.com/api/…</C>,
@@ -62,8 +66,8 @@ export default function EnvironmentsPage() {
         ]}
       />
       <P>
-        Use HTTPS for every call. Do not let your HTTP client follow a redirect to another host
-        with your key attached.
+        Use HTTPS for every call. Do not let your HTTP client follow a redirect to another host with
+        your key attached.
       </P>
 
       <H2 id="today">Sandbox and live today</H2>
@@ -76,8 +80,8 @@ export default function EnvironmentsPage() {
         rows={[
           [
             'The NexG API',
-            'Test keys (nexg_test_…) on api.nexgapp.com. Bookings go to a sandbox and never become orders.',
-            'Live keys on api.nexgapp.com. Reads change nothing. A booking (POST /v1/orders) is a real order.',
+            'Test keys (nexg_test_…) on api.nexgapp.com. Everything they change happens in the sandbox.',
+            'Live keys on api.nexgapp.com. Reads change nothing. Changes are real, and need NexG’s confirmation first.',
           ],
           [
             'Bank collections',
@@ -91,12 +95,12 @@ export default function EnvironmentsPage() {
           ],
         ]}
       />
-      <Callout tone="note" title="Try bookings with a test key">
+      <Callout tone="note" title="Practise with a test key">
         <p>
-          A read cannot change anything at NexG, but{' '}
-          <A href="/docs/reference/create-order">booking a service</A> with a live key makes a real
-          order that NexG will act on. Build and test with a test key, and switch to a live key
-          when you are ready.
+          A read cannot change anything at NexG, but a change made with a live key is real: an order
+          started, a booking cancelled, a service booked. Build and practise with a test key, and
+          the owner issues a live key that makes changes once NexG has confirmed your connection (
+          <A href="/docs/going-live">From your merchant portal to live</A>).
         </p>
       </Callout>
 
@@ -117,6 +121,21 @@ export default function EnvironmentsPage() {
           ],
           [<C key="e">GET /v1/orders</C>, 'Your test bookings only.', 'Your real orders only.'],
           [
+            'Reservations',
+            'Test reservations you make with POST /v1/test/reservations: accept, decline, move, start, complete, cancel, check in, the driver and their position, under the real rules.',
+            'Your real bookings.',
+          ],
+          [
+            'Catalogue and booking setup',
+            'Reads your real catalogue and setup. A change answers with the result and saves nothing.',
+            'Saved, live for the next order or booking.',
+          ],
+          [
+            'Order steps, prices and workflow steps',
+            'Not in the sandbox yet: start, ready and decline, final_price_cents, and workflow steps are refused.',
+            'Real, once NexG has confirmed your connection.',
+          ],
+          [
             'Price of a booking',
             'NexG’s price where it has one, otherwise a sample price: KES 1,000 a unit, or KES 1,000 for a flat-priced service.',
             'NexG’s price. A service NexG has not priced in your city is refused.',
@@ -128,7 +147,7 @@ export default function EnvironmentsPage() {
           ],
           [
             <A key="e" href="/docs/events">
-              Order events
+              Events
             </A>,
             'Sent to your test endpoints.',
             'Sent to your live endpoints.',
@@ -142,13 +161,13 @@ export default function EnvironmentsPage() {
       />
       <P>
         A test booking goes through the same checks as a live one: the key&apos;s scope, the{' '}
-        <A href="/docs/idempotency">Idempotency-Key</A>, and every field of the request.
-        Idempotency keys used with a test key are kept apart from live ones. A test key can never
-        reach a real order, and a live key never writes to the sandbox.
+        <A href="/docs/idempotency">Idempotency-Key</A>, and every field of the request. Idempotency
+        keys used with a test key are kept apart from live ones. A test key can never reach a real
+        order, and a live key never writes to the sandbox.
       </P>
       <P>
-        Every successful answer to a request with a key carries <C>NexG-Environment</C>,{' '}
-        <C>live</C> or <C>test</C>, so your logs show which kind of key made each call.
+        Every successful answer to a request with a key carries <C>NexG-Environment</C>, <C>live</C>{' '}
+        or <C>test</C>, so your logs show which kind of key made each call.
       </P>
       <CodeBlock className="mt-6" code={TEST_BOOKING} language="http" title="A test booking" />
 
@@ -163,9 +182,9 @@ export default function EnvironmentsPage() {
       <List>
         <li>
           <Strong>With the API:</Strong>{' '}
-          <A href="/docs/reference/move-test-order">POST /v1/test/orders/{'{id}'}/status</A>, with
-          a test key that has <C>merchant_write</C> and the status or the stage to move to. Assign
-          a test rider with{' '}
+          <A href="/docs/reference/move-test-order">POST /v1/test/orders/{'{id}'}/status</A>, with a
+          test key that has <C>merchant_write</C> and the status or the stage to move to. Assign a
+          test rider with{' '}
           <A href="/docs/reference/assign-test-rider">POST /v1/test/orders/{'{id}'}/rider</A>.
         </li>
         <li>
@@ -177,7 +196,7 @@ export default function EnvironmentsPage() {
       <P>
         A booking only moves forward: placed, confirmed, preparing, ready, picked_up, arriving,
         delivered. You may skip ahead, and you may cancel it at any point before it is completed.
-        Completed and cancelled are final. A live key cannot move anything.
+        Completed and cancelled are final. A live key cannot move a booking this way.
       </P>
       <CodeBlock
         className="mt-6"
@@ -204,8 +223,8 @@ export default function EnvironmentsPage() {
         <Step title="NexG tests the connection">
           <P>
             The test runs from NexG&apos;s database, so your credentials are used there and never
-            shown to a browser or a person. The connection is marked connected or failing, with
-            the status code and the time it took.
+            shown to a browser or a person. The connection is marked connected or failing, with the
+            status code and the time it took.
           </P>
         </Step>
         <Step title="Test the whole flow">
@@ -226,17 +245,17 @@ export default function EnvironmentsPage() {
       <H2 id="keys">Keys and environments</H2>
       <List>
         <li>
-          An API key from the <A href="/developers">developer console</A> is live or test, and
-          both work against <C>https://api.nexgapp.com</C>. A test key starts <C>nexg_test_</C>.
-          Keep test keys out of production, and live keys out of your tests.
+          An API key from the <A href="/developers">developer console</A> is live or test, and both
+          work against <C>https://api.nexgapp.com</C>. A test key starts <C>nexg_test_</C>. Keep
+          test keys out of production, and live keys out of your tests.
         </li>
         <li>
           Credentials for a connection NexG calls are separate for sandbox and live. A sandbox
           secret must never be reused in live.
         </li>
         <li>
-          A shared webhook secret is generated where the sender runs, at least 32 characters
-          long, and stored by NexG in its vault. It is never sent by email or chat.
+          A shared webhook secret is generated where the sender runs, at least 32 characters long,
+          and stored by NexG in its vault. It is never sent by email or chat.
         </li>
       </List>
     </DocPage>

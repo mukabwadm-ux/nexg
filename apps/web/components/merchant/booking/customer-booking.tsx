@@ -28,6 +28,8 @@ import {
   SpecialistBookingFields,
   specialistBookingFromForm,
 } from './specialist-fields';
+import { PayInFull } from '@/components/pay/pay-in-full';
+
 import { SpecialistDetails } from './specialist-details';
 import { DriverLive } from './driver-live';
 import type { SpecialistBookingInput } from './types';
@@ -37,12 +39,41 @@ interface Catalogue {
   offerings: BookingOffering[];
 }
 
-export function CustomerBooking({ businessId }: { businessId: string }) {
+/**
+ * What the customer pays now, for the panel's label: the held amount, or once
+ * accepted the rest of the (final) price. The payment route asks the engine
+ * again and charges exactly what is due (lib/booking-payment.ts stepFor).
+ */
+function amountDueNow(booking: BookingRecord): number {
+  const pricing = booking.pricing;
+  if (booking.status === 'held') return pricing?.dueNowMinor ?? pricing?.totalDueMinor ?? 0;
+  const total = pricing?.finalMinor ?? pricing?.totalDueMinor ?? booking.priceMinor ?? 0;
+  return Math.max(0, total - (booking.paidMinor ?? 0));
+}
+
+export function CustomerBooking({
+  businessId,
+  signedIn = false,
+  initialOfferingId,
+  catalogueItemId,
+}: {
+  businessId: string;
+  /** The offering to open with: a Discovery item's linked engine offering (gap 5). */
+  initialOfferingId?: string;
+  /** The catalogue item the customer came from, saved with the booking. */
+  catalogueItemId?: string;
+  /**
+   * A NexG sign-in on the website. Only a signed-in booking is saved to the
+   * customer's account, so only it can be paid online (gap 2, 3 Dec 2026).
+   */
+  signedIn?: boolean;
+}) {
   const base = `/api/public/booking/${encodeURIComponent(businessId)}`;
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [offeringId, setOfferingId] = useState('');
+  const [offeringId, setOfferingId] = useState(initialOfferingId ?? '');
+  const [ticketTypeId, setTicketTypeId] = useState('');
   const [specialist, setSpecialist] = useState<SpecialistBookingInput | null>(null);
   const [date, setDate] = useState(kenyaDate(new Date()));
   const [start, setStart] = useState('');
@@ -80,7 +111,15 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
         'FREIGHT',
         'SERVICE_JOB',
       ].includes(offering.model));
-  const estimate = useBookingQuote({ offering, start, end, quantity, apiBase: base, specialist });
+  const estimate = useBookingQuote({
+    offering,
+    start,
+    end,
+    quantity,
+    apiBase: base,
+    specialist,
+    ticketTypeId: ticketTypeId || undefined,
+  });
   const datedSession = offering?.model === 'SESSION_CAPACITY';
   const publishedSessionDates = [
     ...new Set(
@@ -231,7 +270,9 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
       if (!form.get('email') && !form.get('phone'))
         throw new Error('Add an email address or phone number so the merchant can contact you.');
       const result = await command<{ booking: BookingRecord; customerToken: string }>(
-        '/bookings',
+        catalogueItemId
+          ? `/bookings?catalogueItemId=${encodeURIComponent(catalogueItemId)}`
+          : '/bookings',
         {
           offeringId,
           ...(occurrenceId ? { occurrenceId } : {}),
@@ -242,6 +283,7 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
             ? { specialist: specialistBookingFromForm(offering.specialist, form) }
             : {}),
           quantity: quantityInputToMinor(quantity, offering?.quantityScale ?? 0),
+          ...(ticketTypeId ? { ticketTypeId } : {}),
           expectedTotalMinor: estimate.quote?.totalMinor,
           customer: {
             name: form.get('name'),
@@ -355,17 +397,18 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
     }
   }
 
-  async function restoreBooking() {
-    if (!previousBooking) return;
+  async function restoreBooking(bookingId?: string, customerToken?: string) {
+    const target = bookingId && customerToken ? { bookingId, customerToken } : previousBooking;
+    if (!target) return;
     setBusy(true);
     setError(null);
     try {
       const booking = await bookingRequest<BookingRecord>(
-        `/bookings/${encodeURIComponent(previousBooking.bookingId)}`,
-        { headers: { 'x-booking-customer-token': previousBooking.customerToken } },
+        `/bookings/${encodeURIComponent(target.bookingId)}`,
+        { headers: { 'x-booking-customer-token': target.customerToken } },
         base,
       );
-      setRecord({ booking, customerToken: previousBooking.customerToken });
+      setRecord({ booking, customerToken: target.customerToken });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'This booking could not be retrieved.');
     } finally {
@@ -507,6 +550,35 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
               </button>
             ) : null}
             <PaymentSummary booking={record.booking} />
+            {record.booking.paymentState === 'awaiting_payment' &&
+            ['held', 'pending', 'accepted', 'in_progress', 'completed'].includes(
+              record.booking.status,
+            ) ? (
+              signedIn ? (
+                <PayInFull
+                  endpoint={`/api/customer/checkout/bookings/${encodeURIComponent(record.booking.id)}/payment`}
+                  amountCents={amountDueNow(record.booking)}
+                  extra={{ payInFull: true }}
+                  title="Pay to confirm"
+                  note={
+                    record.booking.status === 'held'
+                      ? 'Your time is held for a few minutes. Pay now to confirm it.'
+                      : undefined
+                  }
+                  onPaid={() => void restoreBooking(record.booking.id, record.customerToken)}
+                />
+              ) : (
+                <p className="text-muted text-sm leading-relaxed">
+                  <a
+                    className="text-gold-text font-bold underline"
+                    href={`/sign-in?next=${encodeURIComponent(`/book/${businessId}`)}`}
+                  >
+                    Sign in
+                  </a>{' '}
+                  to pay for bookings online.
+                </p>
+              )
+            ) : null}
             {record.booking.specialist ? (
               <SpecialistDetails
                 booking={record.booking}
@@ -598,6 +670,7 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
                 value={offeringId}
                 onChange={(e) => {
                   if (e.target.value === offeringId) return;
+                  setTicketTypeId('');
                   setOfferingId(e.target.value);
                   setSpecialist(null);
                   setQuantity('1');
@@ -633,6 +706,24 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
                   {offering.eligibleResources?.map((resource) => (
                     <option key={resource.id} value={resource.id}>
                       {resource.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
+            {offering?.ticketTypes?.length ? (
+              <Field label="Ticket type">
+                <select
+                  className={inputClass}
+                  value={ticketTypeId}
+                  required
+                  onChange={(e) => setTicketTypeId(e.target.value)}
+                >
+                  <option value="">Choose a ticket</option>
+                  {offering.ticketTypes.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} · {money(t.priceMinor)}
+                      {t.maxPerBooking ? ` (up to ${t.maxPerBooking} per booking)` : ''}
                     </option>
                   ))}
                 </select>
@@ -855,11 +946,24 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
                 ? 'Your time is confirmed only after the booking requirements and availability checks pass.'
                 : 'The merchant will review your request before confirming the booking.'}
             </p>
+            {!signedIn && (estimate.quote?.dueNowMinor ?? 0) > 0 ? (
+              <p className="text-muted text-sm leading-relaxed">
+                This is paid online when you book.{' '}
+                <a
+                  className="text-gold-text font-bold underline"
+                  href={`/sign-in?next=${encodeURIComponent(`/book/${businessId}`)}`}
+                >
+                  Sign in to book and pay
+                </a>
+                .
+              </p>
+            ) : null}
             <button
               type="submit"
               className={`${primaryClass} w-full`}
               disabled={
                 busy ||
+                (!signedIn && (estimate.quote?.dueNowMinor ?? 0) > 0) ||
                 !offeringId ||
                 (!nativeSpecialist && !requestOnly && !start) ||
                 (nativeSpecialist && !specialist) ||
@@ -873,7 +977,7 @@ export function CustomerBooking({ businessId }: { businessId: string }) {
                 : requestOnly || estimate.quote?.binding === false
                   ? 'Send request'
                   : (estimate.quote?.dueNowMinor ?? 0) > 0
-                    ? 'Reserve and arrange payment'
+                    ? 'Book and pay'
                     : offering?.intakeMode !== 'instant_after_requirements'
                       ? 'Request booking'
                       : 'Confirm booking'}

@@ -66,6 +66,10 @@ export interface CatalogItem {
   orders?: number;
   /** The catalogue marks the item as recently added. Drives the "New" section. */
   isNew?: boolean;
+  /** The booking engine offering this item opens (Book), when the business linked one. */
+  bookingOfferingId?: string;
+  /** What the item is when not something bought: appointment, ticket, rental, trip, request… */
+  itemKind?: string;
 }
 
 export interface Merchant {

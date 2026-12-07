@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { AccountHome } from '@/components/account/account-home';
 import { PhoneConfirm } from '@/components/account/phone-confirm';
 import { MyBookings } from '@/components/booking/my-bookings';
+import { MyEngineBookings } from '@/components/booking/my-engine-bookings';
 import {
   MyApplications,
   MySavedJobs,
@@ -15,6 +16,7 @@ import { NotificationList } from '@/components/notifications/bell';
 import { ReceiptList } from '@/components/receipts/receipt-list';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { loadAccountEngineBookings } from '@/lib/booking/account-bookings';
 import type { MyBooking } from '@/lib/booking/customer';
 import { RECEIPT_COLUMNS, receiptAmount, receiptDate, toReceipts } from '@/lib/receipts';
 import { asMyStayReviews, type MyStayReview } from '@/lib/stay-review';
@@ -163,6 +165,8 @@ export default async function AccountPage({ searchParams }: { searchParams?: { t
           )('rpc_stay_review_mine', {})
         : Promise.resolve({ data: [] }),
     ]);
+  /* Bookings made through the booking engine, on the website or in the app (gap 4). */
+  const engineBookings = tab === 'bookings' ? await loadAccountEngineBookings(supabase) : [];
   const reviewOf = new Map(asMyStayReviews(stayReviews.data).map((r) => [r.stay_id, r]));
 
   return (
@@ -259,9 +263,19 @@ export default async function AccountPage({ searchParams }: { searchParams?: { t
             ))}
 
           {tab === 'bookings' && (
-            <MyBookings
-              bookings={bookings.error ? null : ((bookings.data ?? []) as unknown as MyBooking[])}
-            />
+            <div className="space-y-6">
+              <MyEngineBookings bookings={engineBookings} />
+              {/* Earlier bookings from NexG's own booking board; the empty message only when there is nothing at all. */}
+              {(engineBookings?.length ?? 0) === 0 ||
+              bookings.error ||
+              ((bookings.data ?? []) as unknown[]).length > 0 ? (
+                <MyBookings
+                  bookings={
+                    bookings.error ? null : ((bookings.data ?? []) as unknown as MyBooking[])
+                  }
+                />
+              ) : null}
+            </div>
           )}
 
           {tab === 'stays' &&

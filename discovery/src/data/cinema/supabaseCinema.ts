@@ -29,7 +29,8 @@ export function supabaseCinemaConnector(
 
   return {
     id: 'nexg-supabase-cinema',
-    holds: false,
+    // The website holds seats through the cinema connector and takes payment (gap 14, 3 Dec 2026).
+    holds: true,
     async getProgramme(query, signal) {
       const result = await rpc('rpc_cinema_programme', {
         p_from: nairobiDay(query.from), p_days: query.days,

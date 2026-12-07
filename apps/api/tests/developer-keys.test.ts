@@ -78,15 +78,46 @@ describe('issuing keys from the developer console', () => {
     ]);
   });
 
-  it('does not issue a live key that books', async () => {
+  it('does not issue a live key that makes changes before NexG confirms', async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === 'rpc_api_live_access'
+        ? { data: [{ merchant_id: MERCHANT, state: 'requested' }], error: null }
+        : { data: null, error: { message: 'unexpected' } },
+    );
     const result = await issueApiKey(
       form({ environment: 'live', scopes: ['merchant_write'], merchant_id: MERCHANT }),
     );
-    expect(result).toMatchObject({
-      ok: false,
-      message: 'Booking is offered on test keys. Ask NexG to book for real.',
-    });
-    expect(rpc).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { message: string }).message).toMatch(/^NexG confirms your connection/);
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['rpc_api_live_access']);
+  });
+
+  it('issues a live key that makes changes once NexG has confirmed', async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === 'rpc_api_live_access'
+        ? { data: [{ merchant_id: MERCHANT, state: 'confirmed' }], error: null }
+        : {
+            data: [{ raw_key: 'placeholder-raw-key', key_id: 'key-1', key_prefix: 'placehol' }],
+            error: null,
+          },
+    );
+    const result = await issueApiKey(
+      form({ environment: 'live', scopes: ['merchant_write'], merchant_id: MERCHANT }),
+    );
+    expect(result).toMatchObject({ ok: true, key: { environment: 'live' } });
+    expect(rpc).toHaveBeenCalledWith('rpc_api_live_access', { p_merchant_id: MERCHANT });
+  });
+
+  it('explains the database’s refusal in the same words', async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === 'rpc_api_live_access'
+        ? { data: [{ merchant_id: MERCHANT, state: 'confirmed' }], error: null }
+        : { data: null, error: { message: 'raw', hint: 'live_access_required' } },
+    );
+    const result = await issueApiKey(
+      form({ environment: 'live', scopes: ['merchant_write'], merchant_id: MERCHANT }),
+    );
+    expect((result as { message: string }).message).toMatch(/^NexG confirms your connection/);
   });
 
   it('issues a live key that updates the catalogue, which is the merchant’s own business', async () => {

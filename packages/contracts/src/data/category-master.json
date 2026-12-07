@@ -1,6 +1,6 @@
 {
   "revision": "nexg-categories-2026-11-16.1",
-  "note": "Hand-maintained. NexG's 21 categories and their subcategories, as the owner set them on 16 Nov 2026. Each subcategory names `base`: the audited booking profile whose setup questions, model and workflow it reuses (packages/booking-config). A subcategory whose id equals its base IS that profile, renamed. `group` heads a set of subcategories in pickers (Wellness). `extra` subcategories are kept for a live feature but are not in the owner's list. `retired` maps every old subcategory and category to where its merchants now sit. Run `node scripts/categories/build.mjs` after editing this file. `addFields` / `addQuestions` give a subcategory setup fields and booking questions its base lacks (the Adult Section keeps its age check on every subcategory).",
+  "note": "Hand-maintained. NexG's 21 categories and their subcategories, as the owner set them on 16 Nov 2026. Each subcategory names `base`: the audited booking profile whose setup questions, model and workflow it reuses (packages/booking-config). A subcategory whose id equals its base IS that profile, renamed. `group` heads a set of subcategories in pickers (Wellness). `extra` subcategories are kept for a live feature but are not in the owner's list. `retired` maps every old subcategory and category to where its merchants now sit. Run `node scripts/categories/build.mjs` after editing this file. `addFields` / `addQuestions` give a subcategory setup fields and booking questions its base lacks (the Adult Section keeps its age check on every subcategory). `fields`, `vocabulary` and `specialtyNeeds` override the base profile's wording for that subcategory.",
   "categories": [
     {
       "id": "restaurants_food",
@@ -240,7 +240,19 @@
         {
           "id": "holiday_honeymoon_packages",
           "name": "Holiday & Honeymoon Packages",
-          "base": "travel_packages"
+          "base": "luxury_safaris",
+          "vocabulary": {
+            "workSingular": "holiday booking",
+            "offeringSingular": "holiday package"
+          },
+          "specialtyNeeds": "Dated holiday and honeymoon packages with guest places, itinerary and stays; supplier availability is confirmed by the business.",
+          "fields": [
+            "destinations_text",
+            "package_types",
+            "flight_included",
+            "visa_assistance",
+            "tour_languages"
+          ]
         },
         {
           "id": "adventure_beach_holidays",
@@ -715,7 +727,12 @@
           "id": "wellness_retreats",
           "name": "Wellness Retreats",
           "group": "Wellness Programs",
-          "base": "travel_packages"
+          "base": "workshops",
+          "vocabulary": {
+            "workSingular": "retreat booking",
+            "offeringSingular": "retreat"
+          },
+          "specialtyNeeds": "Dated retreats with a set number of places, a programme and its facilitators."
         },
         {
           "id": "fitness_equipment",
@@ -885,7 +902,12 @@
         {
           "id": "yacht_charters",
           "name": "Yacht Charters",
-          "base": "travel_packages"
+          "base": "car_rental",
+          "vocabulary": {
+            "workSingular": "charter",
+            "offeringSingular": "yacht"
+          },
+          "specialtyNeeds": "An individual yacht hired from an exact start to an exact end, with its crew, deposit and return condition."
         },
         {
           "id": "luxury_car_rentals",
@@ -1004,7 +1026,13 @@
         {
           "id": "tailoring_alterations",
           "name": "Tailoring & Alterations",
-          "base": "dry_cleaning"
+          "base": "personalized_gifts",
+          "vocabulary": {
+            "workSingular": "tailoring job",
+            "offeringSingular": "tailoring service"
+          },
+          "specialtyNeeds": "Made-to-measure and alteration work: agreed measurements and fittings, a due date and the tailor's capacity.",
+          "fields": ["pickup_delivery", "turnaround_time", "per_item_pricing", "garment_types"]
         }
       ]
     },
@@ -1163,7 +1191,13 @@
         {
           "id": "pet_boarding_daycare",
           "name": "Pet Boarding & Daycare",
-          "base": "reservations"
+          "base": "warehousing",
+          "vocabulary": {
+            "workSingular": "boarding stay",
+            "offeringSingular": "boarding place"
+          },
+          "specialtyNeeds": "Pets boarded or in daycare from a check-in to a pick-up, against the kennels or places free across those dates.",
+          "fields": ["reservation_venue_types", "advance_booking_hrs"]
         },
         {
           "id": "pet_training",

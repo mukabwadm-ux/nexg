@@ -1,4 +1,3 @@
-import { legacyBookingState } from '../../../../../lib/booking/board-data';
 import {
   bookingEngineConfigured,
   bookingEngineEnabledForMerchant,
@@ -13,7 +12,6 @@ import {
 } from '../../../../../lib/booking/identity';
 import { merchantBookingBootstrapIdentity } from '../../../../../lib/booking/onboarding-bootstrap';
 import { MerchantAccessError } from '../../../../../lib/merchant-access';
-import { createClient } from '../../../../../lib/supabase/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,15 +51,8 @@ async function route(request: Request, context: { params: { path: string[] } }) 
   ) {
     if (!sameOriginMutation(request))
       return problem(403, 'Open this action from your NEXG portal.', 'origin_mismatch');
-    const legacy = await legacyBookingState(createClient(), identity.businessId);
-    if (legacy === 'unavailable')
-      return problem(503, 'Existing bookings could not be checked.', 'legacy_booking_unavailable');
-    if (legacy === 'legacy')
-      return problem(
-        409,
-        'Manage existing resources and bookings in the Bookings board before opening new engine intake.',
-        'legacy_booking_in_use',
-      );
+    // Engine intake no longer waits for the old board to be empty: the engine runs every booking
+    // once it is on (owner, 2 Dec 2026); old bookings finish on the old board.
   }
   if (request.method === 'POST' && path === 'bootstrap') {
     if (!sameOriginMutation(request))

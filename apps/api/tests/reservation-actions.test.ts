@@ -15,6 +15,7 @@ const { rpc, createClient } = vi.hoisted(() => ({ rpc: vi.fn(), createClient: vi
 vi.mock('@supabase/supabase-js', () => ({ createClient }));
 
 import { POST as accept } from '../app/v1/reservations/[id]/accept/route';
+import { POST as steps } from '../app/v1/reservations/[id]/steps/route';
 import { POST as decline } from '../app/v1/reservations/[id]/decline/route';
 import { PUT as driver } from '../app/v1/reservations/[id]/driver/route';
 import { PUT as driverLocation } from '../app/v1/reservations/[id]/driver/location/route';
@@ -75,6 +76,10 @@ const RESERVATION = {
     location: null,
   },
   refund_state: null,
+  price_required: false,
+  price_guide: null,
+  deposit: null,
+  workflow: null,
 };
 const OFFERING = {
   id: 'off-1',
@@ -368,6 +373,136 @@ describe('running bookings from the business’s system', () => {
     );
     expect(cancelled.status).toBe(200);
     expect((await cancelled.json()).data.reservation.refund_state).toBe('review_required');
+  });
+});
+
+describe('quotes and workflow steps (7 Dec 2026)', () => {
+  const LAUNDRY = {
+    ...RESERVATION,
+    kind: 'request',
+    offering: { id: 'off-9', name: 'Wash and fold', model: 'LINKED_WINDOWS' },
+    trip: null,
+    driver: null,
+    payment_state: 'awaiting_payment',
+    total_cents: 120000,
+    paid_cents: 0,
+    version: 6,
+    workflow: {
+      state: 'QUOTED',
+      summary: 'Paired incoming, processing and return promise',
+      next_steps: ['ApproveProcessingPrice', 'RequestSpecialistCancellation'],
+      scope_version: 1,
+    },
+  };
+
+  it('accepts a quote with its price, passed to the engine as sent', async () => {
+    engineAnswers(200, { ...RESERVATION, status: 'confirmed', payment_state: 'awaiting_payment' });
+    const res = await accept(
+      send('POST', `/v1/reservations/${ID}/accept`, {
+        expected_version: 2,
+        final_price_cents: 420000,
+      }),
+      { params: { id: ID } },
+    );
+    expect(res.status).toBe(200);
+    expect(engineCall().body).toEqual({ expected_version: 2, final_price_cents: 420000 });
+  });
+
+  it('refuses a price that is not a whole number of cents', async () => {
+    const res = await accept(
+      send('POST', `/v1/reservations/${ID}/accept`, {
+        expected_version: 2,
+        final_price_cents: 4200.5,
+      }),
+      { params: { id: ID } },
+    );
+    expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends a workflow step to the engine and answers the reservation with its next steps', async () => {
+    engineAnswers(200, LAUNDRY);
+    const res = await steps(
+      send('POST', `/v1/reservations/${ID}/steps`, {
+        expected_version: 5,
+        step: 'IssueSpecialistQuote',
+        price_cents: 120000,
+        note: 'Weighed 6 kg at KES 200 a kg.',
+      }),
+      { params: { id: ID } },
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data.reservation.workflow.next_steps).toEqual([
+      'ApproveProcessingPrice',
+      'RequestSpecialistCancellation',
+    ]);
+    const call = engineCall();
+    expect(call.url).toBe(`${ENGINE}/v1/platform/reservations/${ID}/steps`);
+    expect(call.method).toBe('POST');
+    expect(call.headers['idempotency-key']).toBe(CHANGE);
+    expect(call.body).toEqual({
+      expected_version: 5,
+      step: 'IssueSpecialistQuote',
+      price_cents: 120000,
+      note: 'Weighed 6 kg at KES 200 a kg.',
+    });
+  });
+
+  it('refuses an unknown field or a step name that is not a step, before asking the engine', async () => {
+    for (const body of [
+      { expected_version: 5, step: 'IssueSpecialistQuote', colour: 'blue' },
+      { expected_version: 5, step: 'drop table' },
+      { expected_version: 5 },
+    ]) {
+      const res = await steps(send('POST', `/v1/reservations/${ID}/steps`, body), {
+        params: { id: ID },
+      });
+      expect(res.status).toBe(400);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('passes on the engine refusing a step that is not next as a conflict', async () => {
+    engineAnswers(409, {
+      error: 'ConfirmGoodsCollected is not possible now. Next: ConfirmCollectionLeg.',
+      code: 'invalid_transition',
+    });
+    const res = await steps(
+      send('POST', `/v1/reservations/${ID}/steps`, {
+        expected_version: 2,
+        step: 'ConfirmGoodsCollected',
+        note: 'Early.',
+      }),
+      { params: { id: ID } },
+    );
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('conflict');
+  });
+
+  it('refuses steps and quote prices with a test key, without the sandbox or the engine', async () => {
+    const sandbox = vi.fn();
+    keys({ ...KEY, environment: 'test' }, sandbox);
+    const ID_TEST = '5b9e1c2d-3f4a-4b6c-8d7e-9f0a1b2c3d4e';
+    const step = await steps(
+      send('POST', `/v1/reservations/${ID_TEST}/steps`, {
+        expected_version: 1,
+        step: 'StartTour',
+        note: 'Off.',
+      }),
+      { params: { id: ID_TEST } },
+    );
+    expect(step.status).toBe(403);
+    const priced = await accept(
+      send('POST', `/v1/reservations/${ID_TEST}/accept`, {
+        expected_version: 1,
+        final_price_cents: 100,
+      }),
+      { params: { id: ID_TEST } },
+    );
+    expect(priced.status).toBe(400);
+    expect(sandbox).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

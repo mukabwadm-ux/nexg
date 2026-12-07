@@ -355,3 +355,52 @@ export async function setApiBookingAccess(
     message: enabled ? 'Live API bookings are on.' : 'Live API bookings are off.',
   };
 }
+
+/** Plain words for what rpc_api_live_access_decide refuses. */
+function liveAccessError(error: { code?: string; hint?: string | null; message: string }): string {
+  if (error.code === '42501')
+    return 'Only a super admin, or Merchant Ops for this business’s city, can decide this.';
+  if (error.code === 'P0002')
+    return 'This business has not asked to go live, so there is nothing to decide yet.';
+  if (error.hint === 'note_needed') return 'Say why, so the business knows what to fix.';
+  if (error.code === 'PGRST202' || error.code === '42883')
+    return 'Live API confirmation is not switched on in the database yet.';
+  return error.message || 'Not saved. Try again.';
+}
+
+/**
+ * NexG confirms a merchant's API connection before its live keys may make
+ * changes (owner, 7 Dec 2026). Refusing, or withdrawing after a confirm,
+ * needs a note the business sees, and the function revokes their live keys
+ * that make changes in the same transaction, with the audit entry.
+ */
+export async function decideApiLiveAccess(
+  merchantId: string,
+  decision: 'confirm' | 'refuse' | 'withdraw',
+  note: string,
+): Promise<ReviewResult> {
+  const confirm = decision === 'confirm';
+  const trimmed = note.trim();
+  if (!confirm && !trimmed) {
+    return { ok: false, message: 'Say why, so the business knows what to fix.' };
+  }
+
+  const supabase = createClient();
+  const { error } = await supabase.rpc('rpc_api_live_access_decide', {
+    p_merchant_id: merchantId,
+    p_confirm: confirm,
+    ...(trimmed ? { p_note: trimmed.slice(0, 500) } : {}),
+  });
+  if (error) return { ok: false, message: liveAccessError(error) };
+
+  revalidatePath(`/merchants/${merchantId}`);
+  revalidatePath('/settings');
+  return {
+    ok: true,
+    message: confirm
+      ? 'Confirmed. The owner can now issue live keys that make changes.'
+      : decision === 'withdraw'
+        ? 'Withdrawn. Their live keys that make changes stopped working, and the business sees your note.'
+        : 'Refused. The business sees your note.',
+  };
+}

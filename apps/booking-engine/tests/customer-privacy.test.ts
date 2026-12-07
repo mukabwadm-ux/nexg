@@ -618,9 +618,9 @@ test('customer bookings: reference and name only, prepaid, codes, check-in, eras
   });
 });
 
-test('a quote is reserved with half of the top of its range, then paid to its final price', async (t) => {
-  // Owner, 25 Nov 2026: "a quote must come from a range and its 50% of the highest which can always come down in
-  // case the final price is less than the highest"; "customers must reserve if its quote method"; range required.
+test('a quote costs nothing to ask, then is paid in full at its final price', async (t) => {
+  // Owner, 2 Dec 2026: "Price first, then pay full" (replacing the 25 Nov half-of-the-top deposit). The range stays
+  // required on the offering, as guidance.
   const directory = await mkdtemp(path.join(tmpdir(), 'nexg-quote-'));
   let now = Date.parse('2030-01-01T00:00:00Z');
   const payload = await createPayload({
@@ -678,9 +678,8 @@ test('a quote is reserved with half of the top of its range, then paid to its fi
   )) as any;
 
   const quote = (await engine.quote(customer, { offeringId: offering.id }, true)) as any;
-  assert.equal(quote.dueNowMinor, 12000000, 'half of the top of the range');
-  assert.equal(quote.totalDueMinor, 24000000);
-  assert.equal(quote.balanceMinor, 12000000);
+  assert.equal(quote.dueNowMinor, 0, 'nothing is paid to ask');
+  assert.equal(quote.totalDueMinor, 24000000, 'the top of the range, as guidance');
 
   const made = (await engine.createBooking(
     customer,
@@ -689,8 +688,8 @@ test('a quote is reserved with half of the top of its range, then paid to its fi
     true,
   )) as any;
   const id = made.booking.id;
-  assert.equal(made.booking.status, 'held', 'held until its deposit is paid');
-  assert.equal(made.booking.pricing.dueNowMinor, 12000000);
+  assert.equal(made.booking.status, 'pending', 'it goes straight to the business, never held');
+  assert.equal(made.booking.pricing.dueNowMinor, 0);
   assert.equal(made.booking.acceptedPolicies.paymentPolicyId, 'NEXG_PREPAID_V1');
 
   await assert.rejects(
@@ -698,23 +697,16 @@ test('a quote is reserved with half of the top of its range, then paid to its fi
       engine.settlePayment(
         platform,
         id,
-        { provider: 'paystack', reference: 'Q-0', amountMinor: 24000000 },
+        { provider: 'paystack', reference: 'Q-0', amountMinor: 12000000 },
         key(),
       ),
-    (e: any) => e.code === 'payment_amount_mismatch',
-    'only the deposit reserves it',
+    (e: any) => e.code === 'already_paid',
+    'nothing can be paid before the business prices it',
   );
-  const reserved = (await engine.settlePayment(
-    platform,
-    id,
-    { provider: 'paystack', reference: 'Q-1', amountMinor: 12000000 },
-    key(),
-  )) as any;
-  assert.equal(reserved.status, 'pending', 'the deposit sends the request to the business');
-  assert.equal(reserved.paidMinor, 12000000);
 
   await assert.rejects(
-    () => engine.changeBooking(owner, id, 'accept', { expectedVersion: reserved.version }, key()),
+    () =>
+      engine.changeBooking(owner, id, 'accept', { expectedVersion: made.booking.version }, key()),
     (e: any) => e.code === 'invalid_number' || /Final price/.test(e.message),
     'the business accepts with its final price',
   );
@@ -722,84 +714,57 @@ test('a quote is reserved with half of the top of its range, then paid to its fi
     owner,
     id,
     'accept',
-    { expectedVersion: reserved.version, finalPriceMinor: 20000000 },
+    { expectedVersion: made.booking.version, finalPriceMinor: 20000000 },
     key(),
   )) as any;
-  assert.equal(accepted.status, 'accepted');
+  assert.equal(accepted.status, 'accepted', 'accepted without any payment first');
   assert.equal(accepted.pricing.finalMinor, 20000000);
-  assert.equal(accepted.pricing.balanceMinor, 8000000, 'the final price less the deposit');
+  assert.equal(accepted.pricing.balanceMinor, 20000000, 'the whole final price is due');
   assert.equal(accepted.pricing.refundDueMinor, 0);
+  assert.equal(accepted.paymentState, 'awaiting_payment', 'the customer is asked to pay');
 
   await assert.rejects(
     () =>
       engine.settlePayment(
         platform,
         id,
-        { provider: 'paystack', reference: 'Q-2', amountMinor: 12000000 },
+        { provider: 'paystack', reference: 'Q-1', amountMinor: 10000000 },
         key(),
       ),
     (e: any) => e.code === 'payment_amount_mismatch',
+    'only the full final price is taken',
   );
-  // The business starts the work with the balance still open: the customer can still pay it.
-  await engine.changeBooking(owner, id, 'start', { expectedVersion: accepted.version }, key());
   const settled = (await engine.settlePayment(
     platform,
     id,
-    { provider: 'paystack', reference: 'Q-3', amountMinor: 8000000 },
+    { provider: 'paystack', reference: 'Q-2', amountMinor: 20000000 },
     key(),
   )) as any;
   assert.equal(settled.paidMinor, 20000000);
-  assert.equal(settled.status, 'in_progress', 'paying the balance leaves the work where it is');
+  assert.equal(settled.status, 'accepted', 'paying leaves the work where it is');
   await assert.rejects(
     () =>
       engine.settlePayment(
         platform,
         id,
-        { provider: 'paystack', reference: 'Q-4', amountMinor: 1 },
+        { provider: 'paystack', reference: 'Q-3', amountMinor: 1 },
         key(),
       ),
     (e: any) => e.code === 'already_paid',
   );
 
-  // A final price below the deposit: the difference is owed back, nothing more is due.
+  // A request nobody priced does not lapse: it waits for the business, with nothing held or paid.
   const second = (await engine.createBooking(
     customer,
     { offeringId: offering.id, customer: { name: 'Akinyi' } } as any,
     key(),
     true,
   )) as any;
-  const paid = (await engine.settlePayment(
-    platform,
-    second.booking.id,
-    { provider: 'paystack', reference: 'Q-5', amountMinor: 12000000 },
-    key(),
-  )) as any;
-  const lower = (await engine.changeBooking(
-    owner,
-    second.booking.id,
-    'accept',
-    { expectedVersion: paid.version, finalPriceMinor: 10000000 },
-    key(),
-  )) as any;
-  assert.equal(lower.pricing.balanceMinor, 0);
-  assert.equal(lower.pricing.refundDueMinor, 2000000);
-
-  // An unpaid reservation lapses like a prepaid booking's hold.
-  const third = (await engine.createBooking(
-    customer,
-    { offeringId: offering.id, customer: { name: 'Akinyi' } } as any,
-    key(),
-    true,
-  )) as any;
   now += 60 * 60 * 1000;
-  await assert.rejects(
-    () =>
-      engine.settlePayment(
-        platform,
-        third.booking.id,
-        { provider: 'paystack', reference: 'Q-6', amountMinor: 12000000 },
-        key(),
-      ),
-    (e: any) => e.code === 'hold_expired',
-  );
+  const later = (await engine.customerBooking(
+    customer,
+    second.booking.id,
+    second.customerToken,
+  )) as any;
+  assert.equal(later.status, 'pending');
 });

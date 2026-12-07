@@ -21,20 +21,24 @@ export default function RateLimitsPage() {
       <P>
         Each caller has a bucket of tokens that refills steadily, every second, up to a ceiling.
         Every request spends tokens; when there are not enough left, the request is refused with{' '}
-        <C>429</C> until the bucket has refilled enough. The bucket is kept in NexG&apos;s
-        database, so the limit holds across every server answering you.
+        <C>429</C> until the bucket has refilled enough. The bucket is kept in NexG&apos;s database,
+        so the limit holds across every server answering you.
       </P>
       <P>
-        The refill rate is the key&apos;s limit in tokens per minute, set when the key is issued:
-        10 to 600, with 60 as the console&apos;s default. The bucket holds one minute&apos;s worth,
-        so a quiet caller can spend a minute&apos;s tokens in a burst.
+        The refill rate is the key&apos;s limit in tokens per minute, set when the key is issued: 10
+        to 600, with 60 as the console&apos;s default. The bucket holds one minute&apos;s worth, so
+        a quiet caller can spend a minute&apos;s tokens in a burst.
       </P>
 
       <H2 id="costs">What requests cost</H2>
       <Table
         head={['Request', 'Scope', 'Tokens']}
         rows={[
-          ['Public reads: merchants, zones, experiences, services', <C key="s">public_read</C>, '1'],
+          [
+            'Public reads: merchants, zones, experiences, services',
+            <C key="s">public_read</C>,
+            '1',
+          ],
           ['Reading your orders', <C key="s">merchant_read</C>, '3'],
           ['Booking a service', <C key="s">merchant_write</C>, '5'],
           [
@@ -53,13 +57,13 @@ export default function RateLimitsPage() {
           the merchant&apos;s active keys.
         </li>
         <li>
-          <strong className="text-ink">A key without a merchant</strong> spends from the bucket
-          of the person who issued it, shared by all of their keys without a merchant.
+          <strong className="text-ink">A key without a merchant</strong> spends from the bucket of
+          the person who issued it, shared by all of their keys without a merchant.
         </li>
         <li>
-          <strong className="text-ink">A test key</strong> spends from a test bucket, kept the
-          same way (per merchant, or per person for keys without a merchant) and shared only by
-          test keys. Testing never spends your live tokens.
+          <strong className="text-ink">A test key</strong> spends from a test bucket, kept the same
+          way (per merchant, or per person for keys without a merchant) and shared only by test
+          keys. Testing never spends your live tokens.
         </li>
         <li>
           <strong className="text-ink">No key</strong>: keyless callers share one bucket of 120
@@ -70,8 +74,8 @@ export default function RateLimitsPage() {
       </List>
       <P>
         So issuing more keys of the same kind does not add capacity, and replacing a key does not
-        refill the bucket. To raise a merchant&apos;s limit, issue a key with a higher limit and have the
-        lower ones revoked.
+        refill the bucket. To raise a merchant&apos;s limit, issue a key with a higher limit and
+        have the lower ones revoked.
       </P>
 
       <H2 id="example">An example</H2>
@@ -90,10 +94,10 @@ export default function RateLimitsPage() {
 
       <H2 id="limited">When you are limited</H2>
       <P>
-        A refused request gets <C>429</C> with code <C>rate_limited</C> and a{' '}
-        <C>Retry-After</C> header: the whole seconds until enough tokens are back for that
-        request. Wait at least that long before retrying. Retrying sooner is refused again and
-        spends nothing, but it does not help.
+        A refused request gets <C>429</C> with code <C>rate_limited</C> and a <C>Retry-After</C>{' '}
+        header: the whole seconds until enough tokens are back for that request. Wait at least that
+        long before retrying. Retrying sooner is refused again and spends nothing, but it does not
+        help.
       </P>
       <List>
         <li>Spread scheduled work out instead of running it all on the minute.</li>

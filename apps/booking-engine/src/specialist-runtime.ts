@@ -886,21 +886,42 @@ export async function changeSpecialistWork(
                 : allocations.some((a) => a.status === 'confirmed')
                   ? 'confirmed'
                   : 'pending';
+  // A customer's own booking (made on NexG, so it has a customer token) is paid in full through NexG once the
+  // business prices it, before the work goes on: laundry after weighing, a repair after diagnosis (owner, 2 Dec
+  // 2026: price first, then pay in full). A merchant-entered booking keeps the business's own collection terms.
+  const payThroughNexg = Boolean(proposedPricing && n.customerTokenHash);
+  const quotedPricing =
+    proposedPricing && payThroughNexg
+      ? {
+          ...proposedPricing,
+          dueNowMinor: Math.max(proposedPricing.totalDueMinor - (n.paidMinor ?? 0), 0),
+          balanceMinor: 0,
+        }
+      : proposedPricing;
   const result = await c.update(
     'booking-requests',
     parent.id,
     {
       nexg: {
         ...n,
-        ...(proposedPricing
+        ...(proposedPricing && quotedPricing
           ? {
-              pricing: proposedPricing,
+              pricing: quotedPricing,
               priceMinor: proposedPricing.totalMinor,
               unitPriceMinor: input.serviceSubtotalMinor,
               pricingBasis: 'per_booking',
               proposedQuote,
-              requiresPayment: proposedPricing.dueNowMinor > 0,
-              paymentState: proposedPricing.dueNowMinor > 0 ? 'awaiting_payment' : 'not_required',
+              requiresPayment: quotedPricing.dueNowMinor > 0,
+              paymentState: quotedPricing.dueNowMinor > 0 ? 'awaiting_payment' : 'not_required',
+              ...(payThroughNexg
+                ? {
+                    acceptedPolicies: {
+                      ...n.acceptedPolicies,
+                      paymentPolicyId: 'NEXG_PREPAID_V1',
+                    },
+                    specialistPricedForNexg: true,
+                  }
+                : {}),
               acceptedPricing: {
                 pricingBasis: 'per_booking',
                 priceMinor: input.serviceSubtotalMinor,

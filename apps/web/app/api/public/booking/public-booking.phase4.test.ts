@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from './[businessId]/[...path]/route';
 const mock = vi.hoisted(() => ({ access: vi.fn(), forward: vi.fn() }));
+// The website's own sign-in (gap 2): no cookie session in these tests.
+vi.mock('../../../../lib/booking/web-session', () => ({
+  webBookingSession: async () => ({ kind: 'none' }),
+}));
 vi.mock('../../../../lib/booking/public-access', () => ({
   publicMerchantBookingAccess: mock.access,
 }));

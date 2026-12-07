@@ -65,26 +65,26 @@ export default function RequestsPage() {
     >
       <H2 id="requests">Requests</H2>
       <List>
-        <li>Every call is HTTPS. Reads are <C>GET</C> with their options in the query string.</li>
         <li>
-          List endpoints refuse a query parameter they do not know with{' '}
-          <C>400 invalid_request</C>, so a typo such as <C>town=nairobi</C> fails loudly instead of
-          being ignored.
+          Every call is HTTPS. Reads are <C>GET</C> with their options in the query string.
         </li>
         <li>
-          If a parameter is repeated (<C>?city=nairobi&amp;city=mombasa</C>), the first one is
-          used.
+          List endpoints refuse a query parameter they do not know with <C>400 invalid_request</C>,
+          so a typo such as <C>town=nairobi</C> fails loudly instead of being ignored.
         </li>
         <li>
-          Writes, when they ship, take a JSON body with{' '}
-          <C>Content-Type: application/json</C> and an <C>Idempotency-Key</C> header.
+          If a parameter is repeated (<C>?city=nairobi&amp;city=mombasa</C>), the first one is used.
+        </li>
+        <li>
+          Writes, when they ship, take a JSON body with <C>Content-Type: application/json</C> and an{' '}
+          <C>Idempotency-Key</C> header.
         </li>
       </List>
 
       <H2 id="envelope">The response envelope</H2>
       <P>
-        Every response, success or failure, is a JSON object with <C>ok</C> first. Check it
-        before anything else.
+        Every response, success or failure, is a JSON object with <C>ok</C> first. Check it before
+        anything else.
       </P>
       <H3>A list</H3>
       <CodeBlock className="mt-4" code={LIST} language="json" title="200 OK" />
@@ -93,9 +93,9 @@ export default function RequestsPage() {
       <H3>An error</H3>
       <CodeBlock className="mt-4" code={ERROR} language="json" title="400 Bad Request" />
       <P>
-        <C>meta.api_version</C> is always <C>v1</C> on these endpoints. On a list,{' '}
-        <C>meta.limit</C> is the page size the server applied. See{' '}
-        <A href="/docs/errors">Errors</A> for every error code.
+        <C>meta.api_version</C> is always <C>v1</C> on these endpoints. On a list, <C>meta.limit</C>{' '}
+        is the page size the server applied. See <A href="/docs/errors">Errors</A> for every error
+        code.
       </P>
 
       <H2 id="pagination">Pagination</H2>
@@ -108,8 +108,8 @@ export default function RequestsPage() {
       </P>
       <P>
         Pages hold 25 by default; ask for 1 to 100 with <C>limit</C>. Each page starts strictly
-        after the last row of the one before, so a row is never returned twice or skipped, even
-        when new rows arrive while you page. A cursor the endpoint did not issue is refused with{' '}
+        after the last row of the one before, so a row is never returned twice or skipped, even when
+        new rows arrive while you page. A cursor the endpoint did not issue is refused with{' '}
         <C>400 invalid_request</C>.
       </P>
       <CodeBlock className="mt-6" code={PAGING} language="javascript" title="Reading every page" />
@@ -122,8 +122,20 @@ export default function RequestsPage() {
       <Table
         head={['Field', 'Unit', 'Example']}
         rows={[
-          [<C key="f">price_kes</C>, 'Whole Kenyan shillings', <span key="e"><C>1450</C> is KES 1,450</span>],
-          [<C key="f">total_cents</C>, 'Cents', <span key="e"><C>161625</C> is KES 1,616.25</span>],
+          [
+            <C key="f">price_kes</C>,
+            'Whole Kenyan shillings',
+            <span key="e">
+              <C>1450</C> is KES 1,450
+            </span>,
+          ],
+          [
+            <C key="f">total_cents</C>,
+            'Cents',
+            <span key="e">
+              <C>161625</C> is KES 1,616.25
+            </span>,
+          ],
         ]}
       />
       <P>
@@ -137,7 +149,9 @@ export default function RequestsPage() {
           Times are ISO 8601 with an offset, and NexG sends them in UTC, for example{' '}
           <C>2026-11-10T09:42:17.204+00:00</C>. Show them to people in Nairobi time (UTC+3).
         </li>
-        <li>When you send a time, include its offset: <C>2026-11-14T06:30:00+03:00</C>.</li>
+        <li>
+          When you send a time, include its offset: <C>2026-11-14T06:30:00+03:00</C>.
+        </li>
         <li>
           Ids are UUIDs. Orders also have a <C>reference</C> such as <C>NX-261110-0003</C> for
           people to read. Store both.
@@ -164,7 +178,11 @@ export default function RequestsPage() {
             <C key="c">public, s-maxage=300, stale-while-revalidate=3600</C>,
             '5 minutes',
           ],
-          ['Anything with a key, your orders, every error', <C key="c">no-store</C>, 'Never cached'],
+          [
+            'Anything with a key, your orders, every error',
+            <C key="c">no-store</C>,
+            'Never cached',
+          ],
         ]}
       />
       <P>

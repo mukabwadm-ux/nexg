@@ -94,6 +94,13 @@ CI publishes the engine to GitHub Container Registry as `ghcr.io/mukabwadm-ux/ne
 
 ## 7. Start
 
+**Does the server already run nginx (or anything else) on ports 80 and 443?** Check with
+`sudo ss -ltnp | grep -E ':(80|443) '`. NexG's VPS does: its apps in `/var/www/apps` sit behind
+nginx. Then do not start `compose.yaml` (its Caddy would fight nginx for the ports). Follow
+[Behind an existing nginx](#behind-an-existing-nginx) instead, and come back for step 8.
+
+Otherwise:
+
 ```sh
 docker compose up -d
 docker compose ps
@@ -122,6 +129,49 @@ environment variables. The bridge uses each merchant's existing Supabase UUID as
    live merchant and no active Supabase booking resources.
 4. Check `/explore/<merchant-id>` and the consumer app merchant page. They link to
    `/book/<merchant-id>` once the shared public catalog has a published offering.
+
+## Behind an existing nginx
+
+Use `compose.nginx.yaml`: the same engine and database, no Caddy. The engine listens on
+`127.0.0.1:3003`, so only the server itself reaches it, and nginx serves the public name.
+
+1. Steps 1 to 6 as above. In step 3, leave the firewall's ports 80 and 443 as nginx already has
+   them. In step 5, `BOOKING_DOMAIN` and `ACME_EMAIL` are not needed.
+2. Start the engine:
+
+   ```sh
+   docker compose -f compose.nginx.yaml up -d
+   docker compose -f compose.nginx.yaml ps
+   curl -s http://127.0.0.1:3003/health
+   ```
+
+   The last line should print `{"ready":true,...}`.
+
+3. Add the nginx site. Replace `booking.nexgapp.com` in `nginx-booking.conf` with your name from
+   step 2 first:
+
+   ```sh
+   sudo cp nginx-booking.conf /etc/nginx/sites-available/nexg-booking
+   sudo ln -s /etc/nginx/sites-available/nexg-booking /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+   If nginx itself runs in Docker (as in `/var/www/apps/docker-compose.yml`), put the same
+   `server` block in that nginx's config directory instead. Proxy to the host, for example
+   `proxy_pass http://host.docker.internal:3003;` with
+   `extra_hosts: ["host.docker.internal:host-gateway"]` on the nginx service. Then reload that
+   container.
+
+4. HTTPS, with certbot:
+
+   ```sh
+   sudo apt-get install -y certbot python3-certbot-nginx
+   sudo certbot --nginx -d booking.nexgapp.com
+   curl -s https://booking.nexgapp.com/health
+   ```
+
+5. Continue with step 8. For updates and logs below, add `-f compose.nginx.yaml` to each
+   `docker compose` command.
 
 ## Day to day
 

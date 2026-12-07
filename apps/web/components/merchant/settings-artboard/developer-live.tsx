@@ -1,28 +1,33 @@
 'use client';
 
 import { buttonVariants, cn } from '@nexg/ui';
-import { ExternalLink, FlaskConical } from 'lucide-react';
+import { CircleAlert, CircleCheck, Clock, ExternalLink, FlaskConical, Rocket } from 'lucide-react';
 import * as React from 'react';
 
 import {
   loadDeveloperAccess,
+  requestGoLive,
   revokeDeveloperKey,
   type DeveloperAccess,
   type DeveloperEndpoint,
   type DeveloperKey,
+  type GoLiveAccess,
 } from '@/app/merchant/settings/developer-actions';
 
-import { Badge, Card, Empty, Note } from './ui';
+import type { Tone } from './model';
+import { Action, Badge, Card, Empty, Note } from './ui';
 import s from './settings.module.css';
 
 export const DEVELOPER_CONSOLE_URL = 'https://api.nexgapp.com/developers';
 export const API_DOCS_URL = 'https://api.nexgapp.com/docs';
 const EVENTS_DOCS_URL = 'https://api.nexgapp.com/docs/events';
+export const GOING_LIVE_DOCS_URL = 'https://api.nexgapp.com/docs/going-live';
+const GO_LIVE_NOTE_LIMIT = 500;
 
 const SCOPE_WORDS: Record<string, string> = {
   public_read: 'Public catalogue',
   merchant_read: 'Your orders',
-  merchant_write: 'Book services',
+  merchant_write: 'Make changes',
   catalogue_write: 'Update catalogue',
   internal_read: 'NexG internal',
   internal_write: 'NexG internal',
@@ -176,6 +181,256 @@ function EndpointsList({
   );
 }
 
+const GO_LIVE_BADGE: Record<GoLiveAccess['state'], { tone: Tone; label: string }> = {
+  none: { tone: 'neutral', label: 'Off' },
+  requested: { tone: 'warning', label: 'Waiting for NexG' },
+  confirmed: { tone: 'success', label: 'On' },
+  refused: { tone: 'danger', label: 'Needs fixes' },
+};
+
+const GO_LIVE_ICON: Record<GoLiveAccess['state'], { tone: Tone; icon: React.ReactNode }> = {
+  none: { tone: 'neutral', icon: <Rocket size={20} aria-hidden="true" /> },
+  requested: { tone: 'warning', icon: <Clock size={20} aria-hidden="true" /> },
+  confirmed: { tone: 'success', icon: <CircleCheck size={20} aria-hidden="true" /> },
+  refused: { tone: 'danger', icon: <CircleAlert size={20} aria-hidden="true" /> },
+};
+
+function GoLiveQuote({
+  label,
+  children,
+  fix = false,
+}: {
+  label: string;
+  children: React.ReactNode;
+  fix?: boolean;
+}) {
+  return (
+    <div className={cn(s.goLiveQuote, fix && s.goLiveFix)}>
+      <span>{label}</span>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+/** The owner's request: an optional note, then one button. */
+function GoLiveForm({
+  again,
+  pending,
+  onAsk,
+}: {
+  again: boolean;
+  pending: boolean;
+  onAsk: (note: string) => void;
+}) {
+  const [note, setNote] = React.useState('');
+  const id = React.useId();
+  return (
+    <form
+      className={s.goLiveForm}
+      aria-label={again ? 'Ask NexG again' : 'Ask NexG to go live'}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onAsk(note);
+      }}
+    >
+      <div className={s.field}>
+        <label htmlFor={`${id}-note`}>
+          <span>What did your developer test?</span>{' '}
+          <span className={s.muted} style={{ fontWeight: 400 }}>
+            (optional)
+          </span>
+        </label>
+        <textarea
+          id={`${id}-note`}
+          aria-describedby={`${id}-hint`}
+          value={note}
+          maxLength={GO_LIVE_NOTE_LIMIT}
+          disabled={pending}
+          placeholder="For example: we took a test order, marked it ready, and got each event."
+          onChange={(event) => setNote(event.target.value)}
+        />
+        <small id={`${id}-hint`}>
+          {again ? 'Tell NexG what you fixed. ' : 'This helps NexG check your connection quickly. '}
+          {note.length}/{GO_LIVE_NOTE_LIMIT} characters.
+        </small>
+      </div>
+      <div className={s.actions}>
+        <Action type="submit" variant="gold" loading={pending} disabled={pending}>
+          {again ? 'Ask NexG again' : 'Ask NexG to go live'}
+        </Action>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Going live with the API. A developer builds with test keys; the owner then
+ * asks NexG to go live, and once NexG confirms, the business's live keys may
+ * make changes. Reading orders and updating the catalogue never wait on this.
+ */
+function GoLiveCard({
+  goLive,
+  isOwner,
+  pending,
+  notice,
+  onAsk,
+  headingRef,
+}: {
+  goLive: GoLiveAccess | null;
+  isOwner: boolean;
+  pending: boolean;
+  notice: { ok: boolean; text: string } | null;
+  onAsk: (note: string) => void;
+  headingRef: React.Ref<HTMLHeadingElement>;
+}) {
+  const badge = goLive ? GO_LIVE_BADGE[goLive.state] : null;
+  const look = goLive ? GO_LIVE_ICON[goLive.state] : null;
+  // The database refuses a request until the business itself is live.
+  const canAsk = goLive?.state === 'none' || goLive?.state === 'refused';
+  const blocked = canAsk && goLive?.businessLive === false;
+
+  let body: React.ReactNode = null;
+  if (goLive?.state === 'none') {
+    body = (
+      <>
+        <h3 ref={headingRef} tabIndex={-1}>
+          Let your system make changes
+        </h3>
+        <p>
+          Going live lets your live keys accept or decline customer orders, mark them ready, accept
+          and price bookings, and book NexG services. NexG checks your connection and confirms it
+          first. Reading orders and updating your catalogue work without it.
+        </p>
+      </>
+    );
+  } else if (goLive?.state === 'requested') {
+    body = (
+      <>
+        <h3 ref={headingRef} tabIndex={-1}>
+          Waiting for NexG to confirm
+        </h3>
+        <p>
+          {goLive.requestedAt ? `Asked on ${when(goLive.requestedAt)}. ` : null}
+          NexG is checking your connection and will confirm it here. Your test keys keep working in
+          the meantime.
+        </p>
+        {goLive.requestNote && <GoLiveQuote label="Note to NexG">{goLive.requestNote}</GoLiveQuote>}
+      </>
+    );
+  } else if (goLive?.state === 'confirmed') {
+    body = (
+      <>
+        <h3 ref={headingRef} tabIndex={-1}>
+          Live changes are on
+        </h3>
+        <p>
+          {goLive.decidedAt
+            ? `NexG confirmed your connection on ${when(goLive.decidedAt)}. `
+            : 'NexG confirmed your connection. '}
+          {isOwner
+            ? 'Create a live key that can “Make changes” in the developer console, then add it to your system.'
+            : 'Your business owner creates a live key that can “Make changes” in the developer console.'}
+        </p>
+        {goLive.decisionNote && (
+          <GoLiveQuote label="Note from NexG">{goLive.decisionNote}</GoLiveQuote>
+        )}
+        {isOwner && (
+          <p style={{ marginTop: 16 }}>
+            <a
+              href={DEVELOPER_CONSOLE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: 'outline' }), s.button)}
+            >
+              Create a live key
+              <ExternalLink size={16} aria-hidden="true" />
+              <span className="sr-only">(opens the developer console in a new tab)</span>
+            </a>
+          </p>
+        )}
+      </>
+    );
+  } else if (goLive?.state === 'refused') {
+    body = (
+      <>
+        <h3 ref={headingRef} tabIndex={-1}>
+          NexG asked for a few fixes
+        </h3>
+        <p>
+          {goLive.decidedAt
+            ? `NexG checked your connection on ${when(goLive.decidedAt)}. `
+            : 'NexG checked your connection. '}
+          {isOwner
+            ? 'Fix what NexG asked for below, then ask again.'
+            : 'Once it is fixed, your business owner asks NexG again.'}
+        </p>
+        {goLive.decisionNote && (
+          <GoLiveQuote label="What NexG asked you to fix" fix>
+            {goLive.decisionNote}
+          </GoLiveQuote>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <Card
+      title="Going live"
+      description="NexG confirms your connection before your live keys can make changes."
+      action={badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
+    >
+      <div aria-live="polite" style={notice ? { marginBottom: 16 } : undefined}>
+        {notice?.ok && <Note tone="success">{notice.text}</Note>}
+      </div>
+      {notice && !notice.ok && (
+        <div role="alert" style={{ marginBottom: 16 }}>
+          <Note tone="warning">{notice.text}</Note>
+        </div>
+      )}
+      {goLive === null ? (
+        <Note>
+          Whether this business can go live could not be read right now. Your keys are not affected.
+        </Note>
+      ) : (
+        <>
+          <div className={s.goLiveState}>
+            <span className={cn(s.roundIcon, s.smallRound, look && s[look.tone])}>
+              {look?.icon}
+            </span>
+            <div>{body}</div>
+          </div>
+          {blocked ? (
+            <div style={{ marginTop: 20 }}>
+              <Note tone="warning">
+                {isOwner
+                  ? 'Your business goes live on NexG first. Then ask NexG to go live with the API.'
+                  : 'Your business goes live on NexG first. Then your business owner can ask NexG to go live with the API.'}
+              </Note>
+            </div>
+          ) : canAsk && isOwner ? (
+            <GoLiveForm again={goLive.state === 'refused'} pending={pending} onAsk={onAsk} />
+          ) : goLive.state === 'none' ? (
+            <div style={{ marginTop: 20 }}>
+              <Note>Your business owner asks NexG to go live.</Note>
+            </div>
+          ) : null}
+        </>
+      )}
+      <p className={s.small} style={{ marginTop: 12 }}>
+        <a
+          className={s.textLink}
+          href={GOING_LIVE_DOCS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          How going live works
+          <ExternalLink size={14} aria-hidden="true" />
+        </a>
+      </p>
+    </Card>
+  );
+}
+
 /**
  * Settings › API & webhooks for a real workspace.
  *
@@ -194,6 +449,28 @@ export function LiveDeveloperAccess({
   const [access, setAccess] = React.useState<DeveloperAccess | null>(initial ?? null);
   const [pending, startTransition] = React.useTransition();
   const [notice, setNotice] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const [goLiveNotice, setGoLiveNotice] = React.useState<{ ok: boolean; text: string } | null>(
+    null,
+  );
+  // After a request goes through, the form gives way to the new state: focus
+  // its heading so keyboard and screen reader users land on what changed.
+  const goLiveHeading = React.useRef<HTMLHeadingElement>(null);
+  const [goLiveAnswered, setGoLiveAnswered] = React.useState(0);
+  React.useEffect(() => {
+    if (goLiveAnswered) goLiveHeading.current?.focus();
+  }, [goLiveAnswered]);
+
+  function askGoLive(note: string) {
+    startTransition(async () => {
+      setGoLiveNotice(null);
+      const result = await requestGoLive(merchantId, note);
+      if (result.ok && result.access.ok) {
+        setAccess(result.access);
+        setGoLiveAnswered((n) => n + 1);
+      }
+      setGoLiveNotice({ ok: result.ok, text: result.message });
+    });
+  }
 
   function revoke(key: DeveloperKey) {
     const reason = window.prompt(
@@ -271,6 +548,14 @@ export function LiveDeveloperAccess({
         </Card>
       ) : (
         <>
+          <GoLiveCard
+            goLive={access.goLive}
+            isOwner={access.isOwner}
+            pending={pending}
+            notice={goLiveNotice}
+            onAsk={askGoLive}
+            headingRef={goLiveHeading}
+          />
           <Card
             title="API keys"
             description={

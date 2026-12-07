@@ -829,6 +829,62 @@
   overflow-wrap: anywhere;
   max-width: 240px;
 }
+/* Settings › API & webhooks › Going live */
+.goLiveState {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.goLiveState > div {
+  min-width: 0;
+  flex: 1;
+}
+.goLiveState h3 {
+  scroll-margin-top: 96px;
+}
+.goLiveState h3:focus {
+  outline: none;
+}
+.goLiveState p {
+  margin: 4px 0 0;
+  color: var(--settings-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.goLiveQuote {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--border-strong);
+  border-radius: 0 5px 5px 0;
+  background: var(--bg);
+}
+.goLiveQuote.goLiveFix {
+  border-left-color: var(--warning);
+  background: var(--warning-bg);
+}
+.goLiveQuote > span {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--settings-muted);
+}
+.goLiveState .goLiveQuote p {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.goLiveForm {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.goLiveForm .actions {
+  justify-content: flex-start;
+}
 .preview {
   margin-top: 20px;
   padding: 24px;

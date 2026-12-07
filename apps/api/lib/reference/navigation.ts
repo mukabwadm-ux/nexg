@@ -43,7 +43,14 @@ export const GUIDE_SECTIONS: NavSection[] = [
         label: 'Introduction',
         title: 'The NexG API',
         description:
-          'What the API does, who it is for, and the shortest path from a first request to a live integration.',
+          'Connect your till, ERP or booking system to NexG: what it can do for every kind of business, and the path from your merchant portal to live.',
+      },
+      {
+        href: '/docs/going-live',
+        label: 'From portal to live',
+        title: 'From your merchant portal to live',
+        description:
+          'Every connection starts from a business’s NexG merchant portal: add your developer, build with test keys, ask NexG to go live, and NexG confirms.',
       },
       {
         href: '/docs/quickstart',
@@ -57,6 +64,56 @@ export const GUIDE_SECTIONS: NavSection[] = [
         title: 'TypeScript client library',
         description:
           '@nexg-org/api-client on npm: a typed method for every endpoint, safe retries and idempotency keys, and the order-event signature check.',
+      },
+    ],
+  },
+  {
+    label: 'Your business',
+    links: [
+      {
+        href: '/docs/merchants',
+        label: 'Find your guide',
+        title: 'Find the guide for your business',
+        description:
+          'Every category and subcategory on NexG, and the guide that shows how your kind of business connects.',
+      },
+      {
+        href: '/docs/guides/shops',
+        label: 'Shops and restaurants',
+        description:
+          'Customer orders into your till or ERP with their lines, product codes and branch; start, ready and decline them; keep prices and stock in step.',
+      },
+      {
+        href: '/docs/guides/appointments',
+        label: 'Appointments and classes',
+        title: 'Appointments, classes and visits',
+        description:
+          'Bookings for a time: see them as they are made, accept, add, move, start, finish, cancel and check customers in.',
+      },
+      {
+        href: '/docs/guides/quotes',
+        label: 'Quotes and transfers',
+        description:
+          'Requests priced by the business: accept with the final price, then the customer pays in full; drivers for transfers.',
+      },
+      {
+        href: '/docs/guides/rentals',
+        label: 'Rentals and storage',
+        description: 'From request to return, with the deposit and when it is owed back.',
+      },
+      {
+        href: '/docs/guides/specialist',
+        label: 'Specialist workflows',
+        title: 'Tours, laundry, made to order, memberships, freight and service jobs',
+        description:
+          'Work that runs through its own steps: read the next steps on each booking and take them from your system.',
+      },
+      {
+        href: '/docs/guides/book-services',
+        label: 'Book NexG riders and rides',
+        title: 'Book NexG riders, couriers and transfers',
+        description:
+          'Any business, hotels included: check a delivery, book a courier or an airport transfer on your account, and follow the rider.',
       },
     ],
   },
@@ -105,10 +162,10 @@ export const GUIDE_SECTIONS: NavSection[] = [
     links: [
       {
         href: '/docs/events',
-        label: 'Order events',
-        title: 'Order events: NexG calls you',
+        label: 'Events',
+        title: 'Events: NexG calls you',
         description:
-          'Signed events NexG posts to your server when a booking is created or its status changes: adding an endpoint, verifying, answering and retries.',
+          'Signed events NexG posts to your server as orders and bookings are created and change: adding an endpoint, verifying, answering and retries.',
       },
       {
         href: '/docs/webhooks',
@@ -122,13 +179,6 @@ export const GUIDE_SECTIONS: NavSection[] = [
         label: 'Connecting your systems',
         description:
           'How a POS, ERP, booking or inventory system connects to NexG, how data moves each way, and how NexG shows your data on nexgapp.com.',
-      },
-      {
-        href: '/docs/merchants',
-        label: 'For merchants',
-        title: 'Merchant integration guide',
-        description:
-          'Connect your website or back office to NexG: issue a merchant key and keep your orders in step.',
       },
       {
         href: '/docs/bank-transfers',

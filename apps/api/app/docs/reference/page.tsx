@@ -9,7 +9,7 @@ import {
 } from '@/components/docs/badges';
 import { CopyButton } from '@/components/docs/code';
 import { DocPage } from '@/components/docs/doc-page';
-import { A, C, Callout, H2, P } from '@/components/docs/prose';
+import { A, C, H2, P } from '@/components/docs/prose';
 import { ENDPOINT_GROUPS, ENDPOINTS, endpointsInGroup } from '@/lib/reference/endpoints';
 import { pageMetadata } from '@/lib/reference/navigation';
 import { HOSTS, type HttpMethod } from '@/lib/reference/types';
@@ -43,10 +43,10 @@ export default function ReferencePage() {
     >
       <H2 id="base-urls">Base URLs</H2>
       <P>
-        API endpoints live on <C>{HOSTS.api}</C> under <C>/v1</C>. Callbacks a partner sends to
-        NexG go to the website, <C>{HOSTS.web}</C>. Every call uses HTTPS.
+        API endpoints live on <C>{HOSTS.api}</C> under <C>/v1</C>. Callbacks a partner sends to NexG
+        go to the website, <C>{HOSTS.web}</C>. Every call uses HTTPS.
       </P>
-      <div className="border-border bg-surface mt-6 divide-y divide-border rounded-lg border">
+      <div className="border-border bg-surface divide-border mt-6 divide-y rounded-lg border">
         {[
           { label: 'API', value: `${HOSTS.api}/v1` },
           { label: 'Callbacks', value: `${HOSTS.web}/api` },
@@ -63,10 +63,11 @@ export default function ReferencePage() {
 
       <H2 id="methods">Methods</H2>
       <P>
-        Every endpoint on api.nexgapp.com today is a read. The one write served today is the bank
-        webhook on nexgapp.com, in sandbox. Other writes are designed and listed here as coming
-        soon until they ship, so you can plan for them without building against something that
-        is not there.
+        GET reads and changes nothing. POST takes a step or creates something, PATCH changes part of
+        a record, and PUT sets it whole. Every change is checked against the merchant portal&apos;s
+        own rules, and with a test key it happens in the sandbox. See{' '}
+        <A href="/docs/going-live">From your merchant portal to live</A> for what a live key can
+        change, and <A href="/docs/idempotency">Retries</A> for what is safe to send again.
       </P>
       <ul className="mt-6 grid gap-2.5 sm:grid-cols-3">
         {METHODS.map((method) => (
@@ -76,13 +77,6 @@ export default function ReferencePage() {
           </li>
         ))}
       </ul>
-      <Callout tone="soon" title="No PATCH endpoints yet">
-        <p>
-          Nothing in the API updates a record today. When updates arrive (changing or cancelling a
-          booking, for example), they will be added here as PATCH endpoints and announced in the{' '}
-          <A href="/docs/changelog">changelog</A>.
-        </p>
-      </Callout>
 
       {ENDPOINT_GROUPS.map((group) => (
         <section key={group} aria-labelledby={group.toLowerCase().replace(/\s+/g, '-')}>
@@ -103,8 +97,12 @@ export default function ReferencePage() {
                       ) : null}
                       {endpoint.warning ? <IssueBadge title={endpoint.warning} /> : null}
                     </span>
-                    <span className="text-ink mt-1 block text-sm font-semibold">{endpoint.title}</span>
-                    <span className="text-muted mt-0.5 block text-sm leading-6">{endpoint.summary}</span>
+                    <span className="text-ink mt-1 block text-sm font-semibold">
+                      {endpoint.title}
+                    </span>
+                    <span className="text-muted mt-0.5 block text-sm leading-6">
+                      {endpoint.summary}
+                    </span>
                   </span>
                   <ChevronRight
                     className="text-muted-light group-hover:text-ink mt-1 h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"

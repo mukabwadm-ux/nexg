@@ -290,6 +290,8 @@ export async function forwardBookingRequest(
     'offeringModel',
     'from',
     'to',
+    // Pickup-and-return work windows (laundry): incoming or outgoing (gap 9).
+    'leg',
   ]) {
     const value = source.searchParams.get(key);
     if (value && value.length <= 256) target.searchParams.set(key, value);

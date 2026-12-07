@@ -65,6 +65,21 @@ export interface ApiReservation extends ApiReservationSummary {
   created_at: string | null;
   /** Who is coming, as the business set it: shown to the customer too. Never a phone number. */
   driver: ApiDriver | null;
+  /** A price-first quote (or a trip priced per request) still waiting for the business's price. */
+  price_required: boolean;
+  /** The range a quote's business gave as a guide. */
+  price_guide: { min_cents: number; max_cents: number } | null;
+  /** A rental's deposit, and whether it is owed back now that the rental was returned. */
+  deposit: { amount_cents: number; return_due: boolean } | null;
+  /** A specialist booking's own workflow, and the steps the business can take next. */
+  workflow: ApiWorkflow | null;
+}
+
+export interface ApiWorkflow {
+  state: string;
+  summary: string | null;
+  next_steps: string[];
+  scope_version: number | null;
 }
 
 export interface ApiDriver {
@@ -172,6 +187,59 @@ export function apiReservation(
     booked_on: doc.nexg?.bookingCode ? 'nexg' : 'merchant',
     created_at: instant(doc.createdAt),
     driver: driverOf(view.driver),
+    price_required: priceRequired(view),
+    price_guide: priceGuide(view.quoteRange),
+    deposit: depositOf(view),
+    workflow: workflowOf(view.specialist),
+  };
+}
+
+/** Steps that take a booking off the merchant's hands: a member books on NexG. */
+const CUSTOMER_ONLY_STEPS = new Set(['RedeemEntitlement', 'BookEntitledOffering']);
+
+/**
+ * A quote asked under the price-first rule (owner, 2 Dec 2026), or a trip the
+ * business prices per request, while it waits for the business's price.
+ */
+function priceRequired(view: Doc): boolean {
+  const quote =
+    view.priceFirstQuote === true || (view.model === 'REQUEST_QUOTE' && !!view.quoteRange);
+  return quote && view.pricing?.finalMinor === undefined && apiStatus(view) === 'requested';
+}
+
+function priceGuide(range: unknown): ApiReservation['price_guide'] {
+  const r = range && typeof range === 'object' ? (range as Doc) : null;
+  const min = whole(r?.minMinor);
+  const max = whole(r?.maxMinor);
+  return min !== null && max !== null ? { min_cents: min, max_cents: max } : null;
+}
+
+function depositOf(view: Doc): ApiReservation['deposit'] {
+  const amount = whole(view.pricing?.securityDepositMinor);
+  return amount !== null && amount > 0
+    ? { amount_cents: amount, return_due: view.depositReturnDue === true }
+    : null;
+}
+
+function workflowOf(value: unknown): ApiWorkflow | null {
+  const work = value && typeof value === 'object' ? (value as Doc) : null;
+  const state = text(work?.state, 60);
+  if (!work || !state) return null;
+  const steps = Array.isArray(work.availableCommands) ? work.availableCommands : [];
+  return {
+    state,
+    summary: text(work.summary, 300),
+    next_steps: [
+      ...new Set(
+        steps.filter(
+          (step: unknown): step is string =>
+            typeof step === 'string' &&
+            /^[A-Z][A-Za-z]{2,60}$/.test(step) &&
+            !CUSTOMER_ONLY_STEPS.has(step),
+        ),
+      ),
+    ],
+    scope_version: whole(work.scopeVersion),
   };
 }
 

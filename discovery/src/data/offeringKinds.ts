@@ -69,8 +69,9 @@ export const transferExamples = (direction?: TransferDirection) => examples[dire
 
 /**
  * Wording for each kind. Products and dishes go in the NexG web cart and check out on the NexG website.
- * The website can't book or send requests yet, so every other kind is a request kept on the shopper's
- * device, and the expanded card says so in one short line. Nothing here claims a fact the catalogue doesn't hold.
+ * An item the business linked to a booking engine offering shows Book and opens it (data/bookable.ts). Any other
+ * kind sends a request to NexG, which confirms the price with the business. Nothing here claims a fact the catalogue
+ * doesn't hold.
  */
 export interface KindPresentation {
   /** A plain name for the list when a store has no words of its own (see catalogNaming). */
@@ -88,24 +89,24 @@ export interface KindPresentation {
   pending: string;
 }
 
-const kept = 'Saved on this device. Nothing has been sent yet.';
+const kept = 'Saved on this device.';
 const added = 'Added to your cart.';
 /** The cart pieces' line while the website's checkout isn't reachable from here (checkoutNote in cart/useStoreCart.ts). */
 const checkoutElsewhere = 'Checkout happens on the NexG website.';
-const requestOnDevice = 'Requests stay on this device. Sending them isn’t on the website yet.';
+const requestToNexg = 'Sent to NexG, which confirms the price and time with the business.';
 export const kindPresentation: Record<OfferingKind, KindPresentation> = {
   product: { section: 'Products', intro: 'Add what you need to your cart.', cardAction: 'View product', pricePrefix: '', noPrice: 'Price on request',
     sheetAction: 'Add to cart', saved: added, pending: checkoutElsewhere },
   dish: { section: 'Menu', intro: 'Add dishes to your cart.', cardAction: 'View dish', pricePrefix: '', noPrice: 'Price on request',
     sheetAction: 'Add to cart', saved: added, pending: checkoutElsewhere },
   service: { section: 'Services', intro: 'Choose a service, then the day and time that suit you.', cardAction: 'View service', pricePrefix: '', noPrice: 'Price on request',
-    sheetAction: 'Save request', saved: kept, pending: requestOnDevice },
+    sheetAction: 'Send request', saved: kept, pending: requestToNexg },
   activity: { section: 'Experiences', intro: 'Choose an experience, then a date and your group.', cardAction: 'Choose a date', pricePrefix: 'From ', noPrice: 'Price on request',
-    sheetAction: 'Save request', saved: kept, pending: requestOnDevice },
+    sheetAction: 'Send request', saved: kept, pending: requestToNexg },
   task: { section: 'Services', intro: 'Choose a service and describe what you need.', cardAction: 'Request a quote', pricePrefix: 'From ', noPrice: 'Quoted after review',
     sheetAction: 'Send request', saved: 'Saved on this device.', pending: 'NexG confirms the price with the business and replies to you.' },
   vehicle: { section: 'Vehicles', intro: 'Choose a vehicle, then your dates and place.', cardAction: 'Check dates', pricePrefix: 'From ', noPrice: 'Price on request',
-    sheetAction: 'Save request', saved: kept, pending: requestOnDevice },
+    sheetAction: 'Send request', saved: kept, pending: requestToNexg },
 };
 
 /** Products and dishes go in the NexG cart; every other kind is a request. (The name is kept for existing imports.) */

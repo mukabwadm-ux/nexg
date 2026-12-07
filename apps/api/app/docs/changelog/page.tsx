@@ -54,13 +54,13 @@ export default function ChangelogPage() {
       </List>
       <P>
         Anything that could break a client (removing or renaming a field, changing its type,
-        refusing a request that works today) ships under a new version, <C>/v2</C>, while{' '}
-        <C>/v1</C> keeps working. It is announced here first, with the date v1 will stop.
+        refusing a request that works today) ships under a new version, <C>/v2</C>, while <C>/v1</C>{' '}
+        keeps working. It is announced here first, with the date v1 will stop.
       </P>
       <P>
-        Fixing a known issue so an endpoint does what these docs say it does counts as a fix, not
-        a break: known issues are listed on the endpoint&apos;s page while they last, and each fix
-        is logged here. To stay safe through every kind of change, ignore fields you do not know, treat
+        Fixing a known issue so an endpoint does what these docs say it does counts as a fix, not a
+        break: known issues are listed on the endpoint&apos;s page while they last, and each fix is
+        logged here. To stay safe through every kind of change, ignore fields you do not know, treat
         cursors as opaque, and branch on <C>error.code</C>, not on messages.
       </P>
 

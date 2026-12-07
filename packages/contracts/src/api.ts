@@ -567,30 +567,83 @@ export const ApiBookingRider = z
 
 export type ApiBookingRider = z.infer<typeof ApiBookingRider>;
 
+/** One line of a customer's order: what, which version, how many, at what price. */
+export const ApiOrderLine = z
+  .object({
+    line_id: Uuid,
+    /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
+    item_id: Uuid.nullable(),
+    name: z.string(),
+    /** The version chosen, for example `Large · Red`. */
+    variant: z.string().nullable(),
+    /** Your own code on that version, as you set it in your catalogue. */
+    sku: z.string().nullable(),
+    quantity: z.number().int().positive(),
+    /** What one counts as, for example `kg` or `bunch`. */
+    unit: z.string().nullable(),
+    unit_price_cents: Money,
+    total_cents: Money,
+    /** The customer's note on this line. */
+    note: z.string().nullable(),
+    /** The words for a gift card. */
+    message: z.string().nullable(),
+  })
+  .strict();
+
+export type ApiOrderLine = z.infer<typeof ApiOrderLine>;
+
+/** The branch of the business that prepares an order. */
+export const ApiOrderBranch = z.object({ branch_id: Uuid, name: z.string().nullable() }).strict();
+
+export type ApiOrderBranch = z.infer<typeof ApiOrderBranch>;
+
 export const ApiOrder = z
   .object({
     order_id: Uuid,
     reference: z.string(),
+    /** `nexg`: a customer ordered on NexG. `api`: a service you booked with POST /v1/orders. */
+    channel: z.enum(['nexg', 'api']),
     service: z.string(),
     quantity: z.number().int().positive(),
     /** requested, confirmed, in_progress, completed or cancelled. */
     status: BookingStatus,
     /** Where the booking is in its own workflow, for example `picked_up`. */
     stage: z.string(),
+    /** `delivery`, `pickup` (the customer collects it) or `digital`. */
+    fulfilment: z.string(),
     payment_method: z.string(),
     payment_status: z.string(),
     currency: z.literal('KES'),
+    /** What the lines come to, before NexG's fees. */
+    subtotal_cents: Money,
     total_cents: Money,
     scheduled_for: z.string().nullable(),
     pickup_label: z.string().nullable(),
     dropoff_label: z.string().nullable(),
     created_at: z.string(),
+    /** The branch that prepares it. Null for a service you booked. */
+    branch: ApiOrderBranch.nullable(),
+    /** What the customer ordered. Empty for a service you booked. */
+    items: z.array(ApiOrderLine),
     /** Who is carrying it, once a rider has the delivery job. Null until then, and after a cancellation. */
     rider: ApiBookingRider.nullable(),
   })
   .strict();
 
 export type ApiOrder = z.infer<typeof ApiOrder>;
+
+/**
+ * POST /v1/orders/{id}/decline: the reason the customer is shown. `other`
+ * needs a note.
+ */
+export const OrderDecline = z
+  .object({
+    reason: z.enum(['out_of_stock', 'closing', 'too_busy', 'cannot_deliver', 'other']),
+    note: z.string().min(1).max(300).optional(),
+  })
+  .strict();
+
+export type OrderDecline = z.infer<typeof OrderDecline>;
 
 /* ════════════════════════════════════════════════════════════════════════════ reservations */
 
@@ -676,6 +729,35 @@ export type ApiReservationDriver = z.infer<typeof ApiReservationDriver>;
  * Never a phone number or an email address: a customer booking keeps none,
  * and the business has its own copy of a booking it entered.
  */
+/** A rental's deposit. */
+export const ApiReservationDeposit = z
+  .object({
+    amount_cents: Money,
+    /** true: it was returned, and NexG Finance owes the deposit back to the customer. */
+    return_due: z.boolean(),
+  })
+  .strict();
+
+export type ApiReservationDeposit = z.infer<typeof ApiReservationDeposit>;
+
+/**
+ * Where a specialist booking is in its own workflow, and the steps the
+ * business can take next with POST /v1/reservations/{id}/steps.
+ */
+export const ApiReservationWorkflow = z
+  .object({
+    /** The workflow's own word, for example `RECEIVED_FOR_PROCESSING` or `IN_TRANSIT`. */
+    state: z.string(),
+    summary: z.string().nullable(),
+    /** The steps it can take now, for example `ConfirmGoodsCollected`. Empty once it is finished. */
+    next_steps: z.array(z.string()),
+    /** The scope (itinerary, specification or setup) version a price or acceptance refers to. */
+    scope_version: z.number().int().nullable(),
+  })
+  .strict();
+
+export type ApiReservationWorkflow = z.infer<typeof ApiReservationWorkflow>;
+
 export const ApiReservation = ApiReservationSummary.extend({
   /** The departure or session, for a tour or class with set times. */
   occurrence_id: z.string().nullable(),
@@ -708,6 +790,21 @@ export const ApiReservation = ApiReservationSummary.extend({
   driver: ApiReservationDriver.nullable(),
   /** `review_required`: it was paid and then cancelled, and NexG refunds the customer. */
   refund_state: z.string().nullable(),
+  /**
+   * true: a quote or a trip priced per request, still waiting for the
+   * business's price. Accept it with `final_price_cents`; the customer then
+   * pays that price in full through NexG.
+   */
+  price_required: z.boolean(),
+  /** The range the business gave as a guide for a quote. Null for anything else. */
+  price_guide: z.object({ min_cents: Money, max_cents: Money }).strict().nullable(),
+  /** A rental's deposit, paid with it and owed back once it is returned. */
+  deposit: ApiReservationDeposit.nullable(),
+  /**
+   * A tour, laundry, made-to-order, membership, freight or service job runs
+   * through its own steps. Null for every other kind of booking.
+   */
+  workflow: ApiReservationWorkflow.nullable(),
 }).strict();
 
 export type ApiReservation = z.infer<typeof ApiReservation>;
@@ -849,10 +946,73 @@ export const ClosureRequest = z
 
 export type ClosureRequest = z.infer<typeof ClosureRequest>;
 
-/** POST /v1/reservations/{id}/accept. */
-export const ReservationAccept = z.object({ expected_version: ExpectedVersion }).strict();
+/**
+ * POST /v1/reservations/{id}/accept. A reservation whose `price_required` is
+ * true needs `final_price_cents`: the price the customer then pays in full.
+ */
+export const ReservationAccept = z
+  .object({
+    expected_version: ExpectedVersion,
+    final_price_cents: z.number().int().min(0).max(100_000_000_000).optional(),
+  })
+  .strict();
 
 export type ReservationAccept = z.infer<typeof ReservationAccept>;
+
+const StepWindow = z
+  .object({
+    starts_at: z.string().datetime({ offset: true }),
+    ends_at: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+/**
+ * POST /v1/reservations/{id}/steps: one step of a specialist booking's
+ * workflow. `step` is one of its `workflow.next_steps`; the other fields are
+ * what that step needs (see the guide), and anything else is refused.
+ */
+export const ReservationStep = z
+  .object({
+    expected_version: ExpectedVersion,
+    step: z
+      .string()
+      .regex(/^[A-Z][A-Za-z]{2,60}$/, 'One of the reservation’s workflow.next_steps.'),
+    /** What happened, kept with the booking. Needed by every step except a price, an acceptance or a commitment. */
+    note: z.string().min(1).max(2000).optional(),
+    /** IssueSpecialistQuote and IssueServiceQuote: the price for the agreed scope. */
+    price_cents: z.number().int().min(0).max(1_000_000_000).optional(),
+    /** IssueServiceQuote: what the diagnosis found and the work proposed. */
+    findings: z.string().min(1).max(2000).optional(),
+    /** IssueServiceQuote: whether parts are needed. */
+    parts_required: z.boolean().optional(),
+    /** StartRepair: your reference for the parts being available. */
+    parts_reference: z.string().min(1).max(200).optional(),
+    /** Commitments (ConfirmTour, ConfirmFreightBooking, ...): your reference for each supplier part. */
+    supplier_references: z
+      .array(
+        z
+          .object({
+            component_id: z.string().min(1).max(128),
+            reference: z.string().min(1).max(200),
+          })
+          .strict(),
+      )
+      .max(20)
+      .optional(),
+    /** Acceptance steps (AcceptTourScope, ApproveProcessingPrice, ...): the customer agreed the current price. */
+    customer_agreed: z.literal(true).optional(),
+    /** ApproveProcessingPrice after an assessment: when it will be processed. */
+    processing: StepWindow.optional(),
+    /** ApproveProcessingPrice after an assessment: when it goes back. */
+    return_window: StepWindow.optional(),
+    /** ApproveProcessingPrice after an assessment: the assessed amount, in the offering's unit (for example kg). */
+    workload: z.number().positive().max(1_000_000).optional(),
+    /** RestoreEntitlementCredit: the member's cancelled session. */
+    cancelled_booking_id: z.string().min(1).max(128).optional(),
+  })
+  .strict();
+
+export type ReservationStep = z.infer<typeof ReservationStep>;
 
 /** POST /v1/reservations/{id}/decline. */
 export const ReservationDecline = z

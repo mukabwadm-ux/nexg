@@ -48,10 +48,21 @@ const guard = vi.hoisted(() =>
 );
 vi.mock('@/lib/merchant-action-access', () => ({ merchantActionClient: guard }));
 
-import { loadDeveloperAccess, revokeDeveloperKey } from './developer-actions';
+import { loadDeveloperAccess, requestGoLive, revokeDeveloperKey } from './developer-actions';
 
 const MERCHANT = '22222222-2222-4222-8222-222222222222';
 const OTHER = '33333333-3333-4333-8333-333333333333';
+
+/** One row as rpc_api_live_access answers it; 'none' until someone asks. */
+const liveAccess = (patch: Record<string, unknown> = {}) => ({
+  merchant_id: MERCHANT,
+  state: 'none',
+  request_note: null,
+  requested_at: null,
+  decision_note: null,
+  decided_at: null,
+  ...patch,
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -59,7 +70,9 @@ beforeEach(() => {
   state.calls = [];
   state.rpcs = {};
   state.rpcCalls = [];
+  state.rpcs.rpc_api_live_access = { data: [liveAccess()], error: null };
   state.tables = {
+    merchant: { data: { status: 'live' }, error: null },
     merchant_user: { data: { role: 'owner' }, error: null },
     api_key: {
       data: [
@@ -229,6 +242,142 @@ describe('revoking a key from Settings', () => {
     expect(await revokeDeveloperKey(MERCHANT, KEY)).toEqual({
       ok: false,
       message: 'Sign in again to revoke a key.',
+    });
+    expect(state.rpcCalls).toEqual([]);
+  });
+});
+
+describe('going live with the API', () => {
+  it('reads this business’s going-live state with the rest', async () => {
+    state.rpcs.rpc_api_live_access = {
+      data: [
+        liveAccess({ merchant_id: OTHER, state: 'confirmed' }),
+        liveAccess({
+          state: 'refused',
+          request_note: 'Tested orders.',
+          requested_at: '2026-12-01T08:00:00+00:00',
+          decision_note: 'Mark orders ready only when they are.',
+          decided_at: '2026-12-02T08:00:00+00:00',
+        }),
+      ],
+      error: null,
+    };
+    expect(await loadDeveloperAccess(MERCHANT)).toMatchObject({
+      ok: true,
+      goLive: {
+        state: 'refused',
+        requestNote: 'Tested orders.',
+        requestedAt: '2026-12-01T08:00:00+00:00',
+        decisionNote: 'Mark orders ready only when they are.',
+        decidedAt: '2026-12-02T08:00:00+00:00',
+        businessLive: true,
+      },
+    });
+    expect(state.rpcCalls).toContainEqual(['rpc_api_live_access', { p_merchant_id: MERCHANT }]);
+    expect(state.calls).toContainEqual(['merchant', 'eq', ['id', MERCHANT]]);
+  });
+
+  it('knows when the business itself is not live yet, or could not be read', async () => {
+    state.tables.merchant = { data: { status: 'approved' }, error: null };
+    expect(await loadDeveloperAccess(MERCHANT)).toMatchObject({
+      goLive: { state: 'none', businessLive: false },
+    });
+    state.tables.merchant = { data: null, error: { message: 'boom' } };
+    expect(await loadDeveloperAccess(MERCHANT)).toMatchObject({
+      goLive: { state: 'none', businessLive: null },
+    });
+  });
+
+  it('keeps the keys when the going-live state cannot be read', async () => {
+    state.rpcs.rpc_api_live_access = { data: null, error: { message: 'boom' } };
+    expect(await loadDeveloperAccess(MERCHANT)).toMatchObject({ ok: true, goLive: null });
+    state.rpcs.rpc_api_live_access = { data: [{ state: 'maybe' }], error: null };
+    expect(await loadDeveloperAccess(MERCHANT)).toMatchObject({ ok: true, goLive: null });
+    state.rpcs.rpc_api_live_access = { data: [], error: null };
+    expect(await loadDeveloperAccess(MERCHANT)).toMatchObject({ ok: true, goLive: null });
+  });
+
+  it('asks NexG for the owner, with the note trimmed, and reloads the screen', async () => {
+    state.rpcs.rpc_api_live_access_request = {
+      data: liveAccess({ state: 'requested', request_note: 'Tested orders.' }),
+      error: null,
+    };
+    state.rpcs.rpc_api_live_access = {
+      data: [liveAccess({ state: 'requested', request_note: 'Tested orders.' })],
+      error: null,
+    };
+    const result = await requestGoLive(MERCHANT, '  Tested orders.  ');
+    expect(guard).toHaveBeenCalledWith({ access: 'support', merchantId: MERCHANT });
+    expect(state.rpcCalls[0]).toEqual([
+      'rpc_api_live_access_request',
+      { p_merchant_id: MERCHANT, p_note: 'Tested orders.' },
+    ]);
+    expect(result).toMatchObject({
+      ok: true,
+      message: 'Sent. NexG will check your connection and confirm it here.',
+      access: { ok: true, goLive: { state: 'requested', requestNote: 'Tested orders.' } },
+    });
+  });
+
+  it('leaves an empty note out, cuts a long one to 500 characters, and says when it is already on', async () => {
+    state.rpcs.rpc_api_live_access_request = {
+      data: liveAccess({ state: 'confirmed' }),
+      error: null,
+    };
+    expect(await requestGoLive(MERCHANT, '   ')).toMatchObject({
+      ok: true,
+      message: 'Live changes are already on for this business.',
+    });
+    expect(state.rpcCalls[0]).toEqual(['rpc_api_live_access_request', { p_merchant_id: MERCHANT }]);
+
+    state.rpcCalls = [];
+    await requestGoLive(MERCHANT, 'x'.repeat(600));
+    const [, args] = state.rpcCalls[0] as [string, { p_note: string }];
+    expect(args.p_note).toHaveLength(500);
+  });
+
+  it('puts each refusal in plain words', async () => {
+    const refuse = async (error: Record<string, unknown>) => {
+      state.rpcs.rpc_api_live_access_request = { data: null, error };
+      return requestGoLive(MERCHANT);
+    };
+    expect(
+      await refuse({
+        code: '42501',
+        message: 'Only the owner of the business can ask NexG to go live.',
+      }),
+    ).toEqual({ ok: false, message: 'Only the owner of the business can ask NexG to go live.' });
+    expect(
+      await refuse({ code: '42501', message: 'A current signed-in account session is required.' }),
+    ).toEqual({
+      ok: false,
+      message: 'For your security, sign in again, then ask NexG to go live.',
+    });
+    expect(
+      await refuse({
+        code: '22023',
+        hint: 'merchant_not_live',
+        message: 'Your business goes live on NexG first. Then ask to go live with the API.',
+      }),
+    ).toEqual({
+      ok: false,
+      message: 'Your business goes live on NexG first. Then ask to go live with the API.',
+    });
+    expect(await refuse({ code: 'XX000', message: 'relation does not exist' })).toEqual({
+      ok: false,
+      message: 'Your request could not be sent. Try again in a moment.',
+    });
+  });
+
+  it('refuses a malformed id and a missing session before asking the database', async () => {
+    expect(await requestGoLive('not-an-id')).toEqual({
+      ok: false,
+      message: 'Your request could not be sent. Try again in a moment.',
+    });
+    state.user = null;
+    expect(await requestGoLive(MERCHANT)).toEqual({
+      ok: false,
+      message: 'Sign in again to ask NexG to go live.',
     });
     expect(state.rpcCalls).toEqual([]);
   });

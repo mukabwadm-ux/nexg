@@ -14,11 +14,15 @@ it('matches the schemas the API uses', () => {
   expectTypeOf<T.ApiBookingRider>().toEqualTypeOf<C.ApiBookingRider>();
   expectTypeOf<T.ApiBookingRiderLocation>().toEqualTypeOf<C.ApiBookingRiderLocation>();
   expectTypeOf<T.ApiOrder>().toEqualTypeOf<C.ApiOrder>();
+  expectTypeOf<T.ApiOrderBranch>().toEqualTypeOf<C.ApiOrderBranch>();
+  expectTypeOf<T.ApiOrderLine>().toEqualTypeOf<C.ApiOrderLine>();
+  expectTypeOf<T.OrderDecline>().toEqualTypeOf<C.OrderDecline>();
   expectTypeOf<T.ApiClosure>().toEqualTypeOf<C.ApiClosure>();
   expectTypeOf<T.ApiDeparture>().toEqualTypeOf<C.ApiDeparture>();
   expectTypeOf<T.ApiOffering>().toEqualTypeOf<C.ApiOffering>();
   expectTypeOf<T.ApiReservation>().toEqualTypeOf<C.ApiReservation>();
   expectTypeOf<T.ApiReservationDriver>().toEqualTypeOf<C.ApiReservationDriver>();
+  expectTypeOf<T.ApiReservationWorkflow>().toEqualTypeOf<C.ApiReservationWorkflow>();
   expectTypeOf<T.ApiReservationSummary>().toEqualTypeOf<C.ApiReservationSummary>();
   expectTypeOf<T.ApiResource>().toEqualTypeOf<C.ApiResource>();
   expectTypeOf<T.ClosureRequest>().toEqualTypeOf<C.ClosureRequest>();
@@ -27,6 +31,7 @@ it('matches the schemas the API uses', () => {
   expectTypeOf<T.OfferingCreate>().toEqualTypeOf<C.OfferingCreate>();
   expectTypeOf<T.OfferingUpdate>().toEqualTypeOf<C.OfferingUpdate>();
   expectTypeOf<T.ReservationCreate>().toEqualTypeOf<z.input<typeof C.ReservationCreate>>();
+  expectTypeOf<T.ReservationStep>().toEqualTypeOf<C.ReservationStep>();
   expectTypeOf<T.ResourceCreate>().toEqualTypeOf<C.ResourceCreate>();
   expectTypeOf<T.TestReservationRequest>().toEqualTypeOf<C.TestReservationRequest>();
   expectTypeOf<T.ApiService>().toEqualTypeOf<C.ApiService>();

@@ -49,21 +49,24 @@ export default function QuickstartPage() {
       <H2 id="steps">Five steps</H2>
       <Steps>
         <Step title="Make a request without a key">
-          <P>
-            Public data needs no key. Ask for the zones NexG delivers to:
-          </P>
+          <P>Public data needs no key. Ask for the zones NexG delivers to:</P>
           <CodeBlock className="mt-4" code={FIRST_REQUEST} language="curl" title="Terminal" />
-          <CodeBlock className="mt-3" code={FIRST_RESPONSE} language="json" title="Response · 200 OK (shortened)" />
+          <CodeBlock
+            className="mt-3"
+            code={FIRST_RESPONSE}
+            language="json"
+            title="Response · 200 OK (shortened)"
+          />
           <P>
-            Every response has <C>ok</C>, then either <C>data</C> or <C>error</C>, then{' '}
-            <C>meta</C>. Lists sit in <C>data.items</C>, with <C>next_cursor</C> for the next page.
+            Every response has <C>ok</C>, then either <C>data</C> or <C>error</C>, then <C>meta</C>.
+            Lists sit in <C>data.items</C>, with <C>next_cursor</C> for the next page.
           </P>
         </Step>
 
         <Step title="Get a key">
           <P>
-            Sign in to the <A href="/developers">developer console</A> with the NexG account you
-            use on nexgapp.com, and issue a key. Choose what it may do:
+            Sign in to the <A href="/developers">developer console</A> with the NexG account you use
+            on nexgapp.com, and issue a key. Choose what it may do:
           </P>
           <List>
             <li>
@@ -76,8 +79,8 @@ export default function QuickstartPage() {
             </li>
           </List>
           <P>
-            The key is shown once and NexG keeps only a hash of it, so copy it before you leave
-            the page. Store it where your server reads secrets:
+            The key is shown once and NexG keeps only a hash of it, so copy it before you leave the
+            page. Store it where your server reads secrets:
           </P>
           <CodeBlock className="mt-4" code={ENV} language="curl" title=".env" />
         </Step>
@@ -100,10 +103,10 @@ export default function QuickstartPage() {
 
         <Step title="Handle errors and limits">
           <P>
-            Check <C>ok</C> on every response. When it is false, branch on <C>error.code</C> and
-            the HTTP status, and on a <C>429</C> wait for the seconds in <C>Retry-After</C>. The{' '}
-            <A href="/docs/errors">Errors</A> and <A href="/docs/rate-limits">Rate limits</A>{' '}
-            pages list every case.
+            Check <C>ok</C> on every response. When it is false, branch on <C>error.code</C> and the
+            HTTP status, and on a <C>429</C> wait for the seconds in <C>Retry-After</C>. The{' '}
+            <A href="/docs/errors">Errors</A> and <A href="/docs/rate-limits">Rate limits</A> pages
+            list every case.
           </P>
         </Step>
       </Steps>
@@ -126,8 +129,8 @@ export default function QuickstartPage() {
       </List>
       <Callout tone="note" title="Building for a bank or a partner system?">
         <p>
-          Those connect in a sandbox first. See <A href="/docs/environments">Environments</A>,
-          then <A href="/docs/bank-transfers">Bank collections</A> or{' '}
+          Those connect in a sandbox first. See <A href="/docs/environments">Environments</A>, then{' '}
+          <A href="/docs/bank-transfers">Bank collections</A> or{' '}
           <A href="/docs/connecting-systems">Connecting your systems</A>.
         </p>
       </Callout>

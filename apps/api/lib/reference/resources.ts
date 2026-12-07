@@ -451,6 +451,12 @@ export const ORDER_FIELDS: FieldDoc[] = [
     description: 'The reference people read, such as NX-261110-0003. Store it too.',
   },
   {
+    name: 'channel',
+    type: 'string',
+    description:
+      'nexg: a customer ordered from you on NexG. api: a service you booked yourself with POST /v1/orders.',
+  },
+  {
     name: 'service',
     type: 'string',
     description: 'The API service code for a service booking; an empty string for other orders.',
@@ -473,6 +479,11 @@ export const ORDER_FIELDS: FieldDoc[] = [
       'Where the order is in its own workflow: placed, confirmed, preparing, ready, picked_up, arriving, delivered, cancelled, disputed or refunded. The same stage the merchant console shows.',
   },
   {
+    name: 'fulfilment',
+    type: 'string',
+    description: 'delivery, pickup (the customer collects it from you) or digital.',
+  },
+  {
     name: 'payment_method',
     type: 'string',
     description:
@@ -484,6 +495,11 @@ export const ORDER_FIELDS: FieldDoc[] = [
     description: 'pending, authorised, paid, collected, failed, refunded or partially_refunded.',
   },
   { name: 'currency', type: 'string', description: 'Always KES.' },
+  {
+    name: 'subtotal_cents',
+    type: 'integer',
+    description: 'What the lines come to, before delivery and NexG’s fees.',
+  },
   {
     name: 'total_cents',
     type: 'integer',
@@ -509,12 +525,79 @@ export const ORDER_FIELDS: FieldDoc[] = [
   },
   { name: 'created_at', type: 'timestamp', description: 'When it was placed.' },
   {
+    name: 'branch',
+    type: 'object',
+    nullable: true,
+    description:
+      'The branch that prepares it, with its id and name, so your till or ERP can send it to the right store. Null for a service you booked.',
+  },
+  {
+    name: 'items',
+    type: 'array',
+    description:
+      'What the customer ordered, line by line, with your own code (sku) on each version. Empty for a service you booked.',
+  },
+  {
     name: 'rider',
     type: 'object',
     nullable: true,
     description:
       'Who is carrying it, once a rider has the delivery job: first name, vehicle and plate, and where the rider is from pickup until delivery. Null until a rider takes the job, and after a cancellation.',
   },
+];
+
+export const ORDER_LINE_FIELDS: FieldDoc[] = [
+  { name: 'line_id', type: 'uuid', description: 'NexG’s id for this line.' },
+  {
+    name: 'item_id',
+    type: 'uuid',
+    nullable: true,
+    description: 'The catalogue item (GET /v1/catalog/items). Null for a custom line.',
+  },
+  { name: 'name', type: 'string', description: 'What the customer saw.' },
+  {
+    name: 'variant',
+    type: 'string',
+    nullable: true,
+    description: 'The version chosen, such as Large · Red. Null when the item has none.',
+  },
+  {
+    name: 'sku',
+    type: 'string',
+    nullable: true,
+    description:
+      'Your own code on that version, as you set it in your catalogue. Use it to match the line in your stock system.',
+  },
+  { name: 'quantity', type: 'integer', description: 'How many.' },
+  {
+    name: 'unit',
+    type: 'string',
+    nullable: true,
+    description: 'What one counts as, such as kg or bunch.',
+  },
+  { name: 'unit_price_cents', type: 'integer', description: 'The price of one, in cents.' },
+  { name: 'total_cents', type: 'integer', description: 'The line total, in cents.' },
+  {
+    name: 'note',
+    type: 'string',
+    nullable: true,
+    description: 'The customer’s note on this line, such as no onions.',
+  },
+  {
+    name: 'message',
+    type: 'string',
+    nullable: true,
+    description: 'The words for a gift card, when the customer wrote some.',
+  },
+];
+
+export const ORDER_BRANCH_FIELDS: FieldDoc[] = [
+  {
+    name: 'branch_id',
+    type: 'uuid',
+    description: 'The branch’s id, as GET /v1/catalog/merchants/{id} lists it.',
+  },
+  { name: 'name', type: 'string', nullable: true, description: 'The branch’s name.' },
 ];
 
 export const RIDER_FIELDS: FieldDoc[] = [
@@ -708,6 +791,56 @@ export const RESERVATION_FIELDS: FieldDoc[] = [
     nullable: true,
     description:
       'review_required: the customer paid and the booking was cancelled, so NexG Finance refunds them in full.',
+  },
+  {
+    name: 'price_required',
+    type: 'boolean',
+    description:
+      'true: a quote, or a trip priced per request, still waiting for your price. Accept it with final_price_cents; the customer then pays that price in full through NexG.',
+  },
+  {
+    name: 'price_guide',
+    type: 'object',
+    nullable: true,
+    description:
+      'For a quote: the range you gave customers as a guide, { min_cents, max_cents }. Null for anything else.',
+  },
+  {
+    name: 'deposit',
+    type: 'object',
+    nullable: true,
+    description:
+      'For a rental with a deposit: { amount_cents, return_due }. The customer pays it with the rental; return_due is true once it was returned and NexG Finance owes it back.',
+  },
+  {
+    name: 'workflow',
+    type: 'object',
+    nullable: true,
+    description:
+      'For a tour, laundry pickup and return, made to order, a membership, freight or a service job: where it is in its own workflow and the steps you can take next with POST /v1/reservations/{id}/steps. Null for every other booking.',
+  },
+];
+
+export const RESERVATION_WORKFLOW_FIELDS: FieldDoc[] = [
+  {
+    name: 'state',
+    type: 'string',
+    description:
+      'The workflow’s own word, for example REQUESTED, RECEIVED_FOR_PROCESSING, IN_TRANSIT or COMPLETED.',
+  },
+  { name: 'summary', type: 'string', nullable: true, description: 'One line on how it runs.' },
+  {
+    name: 'next_steps',
+    type: 'array',
+    description:
+      'The steps you can take now, for example ConfirmGoodsCollected. Send one to POST /v1/reservations/{id}/steps. Empty once it is finished.',
+  },
+  {
+    name: 'scope_version',
+    type: 'integer',
+    nullable: true,
+    description:
+      'The version of the itinerary, specification or setup that a price or an acceptance refers to. NexG fills it in for you.',
   },
 ];
 

@@ -1,10 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-const mock = vi.hoisted(() => ({ rpc: vi.fn(), getUser: vi.fn(), userRpc: vi.fn() }));
+const mock = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  getUser: vi.fn(),
+  userRpc: vi.fn(),
+  cookieUser: vi.fn(),
+}));
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ rpc: mock.rpc }) }));
 vi.mock('@/lib/supabase/customer-api', () => ({
   customerApiClient: () => ({ rpc: mock.userRpc, auth: { getUser: mock.getUser } }),
+}));
+
+// The website's own pages (Discovery) send the session cookie instead of a token (gap 14).
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: () => ({ rpc: mock.userRpc, auth: { getUser: mock.cookieUser } }),
 }));
 
 import { holdGet, holdsGet, holdsPost, workerPost } from './http';
@@ -16,6 +26,11 @@ beforeEach(() => {
   mock.rpc.mockReset();
   mock.getUser.mockReset();
   mock.userRpc.mockReset();
+  mock.cookieUser.mockReset();
+  mock.cookieUser.mockResolvedValue({
+    data: { user: null },
+    error: { name: 'AuthSessionMissingError', message: 'Auth session missing!' },
+  });
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://db.example.test');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-key');
@@ -84,11 +99,15 @@ describe('the customer endpoints', () => {
     expectedTotalMinor: 65000,
     requestId: '44444444-4444-4444-8444-444444444444',
   };
-  const post = (payload: unknown, auth?: string) =>
+  const post = (payload: unknown, auth?: string, origin = 'https://nexg.test') =>
     holdsPost(
       new Request('https://nexg.test/api/customer/cinema/holds', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...(auth ? { authorization: auth } : {}) },
+        headers: {
+          'content-type': 'application/json',
+          origin,
+          ...(auth ? { authorization: auth } : {}),
+        },
         body: JSON.stringify(payload),
       }),
     );
@@ -98,6 +117,13 @@ describe('the customer endpoints', () => {
     expect(answer.status).toBe(401);
     expect(answer.headers.get('content-type')).toBe('application/problem+json');
     expect(await answer.json()).toMatchObject({ code: 'AUTH_REQUIRED' });
+  });
+
+  it('takes the website session cookie, but only from this site', async () => {
+    const away = await post(body, undefined, 'https://elsewhere.test');
+    expect(away.status).toBe(403);
+    expect(await away.json()).toMatchObject({ code: 'ORIGIN_MISMATCH' });
+    expect(mock.cookieUser).not.toHaveBeenCalled();
   });
 
   it('refuses a selection that is not one to ten seats', async () => {
@@ -135,6 +161,15 @@ describe('the customer list of holds', () => {
     const answer = await list();
     expect(answer.status).toBe(401);
     expect(await answer.json()).toMatchObject({ code: 'AUTH_REQUIRED' });
+  });
+
+  it('reads them with the website session cookie too', async () => {
+    mock.cookieUser.mockResolvedValue({ data: { user: { id: 'u' } }, error: null });
+    mock.userRpc.mockResolvedValue({ data: { holds: [], next: null }, error: null });
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+    const answer = await list();
+    expect(answer.status).toBe(200);
+    expect(mock.getUser).not.toHaveBeenCalled();
   });
 
   it("reads the customer's own holds with their own token, newest first", async () => {

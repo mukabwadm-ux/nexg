@@ -84,13 +84,10 @@ const FLEXIBLE = new Set(['ASSET_INTERVAL', 'STORAGE', 'TOUR', 'LINKED_WINDOWS',
  */
 const WINDOW_MODELS = new Set(['SERVICE_JOB', 'LINKED_WINDOWS']);
 /**
- * A quote is reserved with half of the top of its price range (owner, 25 Nov 2026: "a quote must come from a range and
- * its 50% of the highest which can always come down in case the final price is less than the highest"). The business
- * then sends its final price; the customer pays the rest, or is owed the difference when the final price is below
- * what was paid.
+ * A quote is priced first, then paid in full (owner, 2 Dec 2026, replacing the 25 Nov rule of half the top of the
+ * range up front). Asking costs nothing; the business accepts with its final price, and the customer pays it in full
+ * through NexG. The merchant's range is guidance shown with the offering.
  */
-const QUOTE_DEPOSIT_BPS = 5000;
-const quoteDeposit = (topMinor: number) => Math.round((topMinor * QUOTE_DEPOSIT_BPS) / 10000);
 /** The balance of an accepted quote stays payable once the business starts or finishes the work. */
 const QUOTE_BALANCE_STATES = new Set(['accepted', 'in_progress', 'completed']);
 const reservableQuote = (n: Doc | undefined) =>
@@ -972,11 +969,11 @@ export class BookingEngine {
         'invalid_price',
       );
     const details = normalizePublicDetails(input.model, input as Doc);
-    // Owner, 25 Nov 2026: a quote is reserved against a range, so a quote offering needs one ("range required").
+    // A quote offering has a price range, shown to customers as a guide (owner, 2 Dec 2026: price first, then pay).
     if (input.model === 'REQUEST_QUOTE' && !details.quoteRange)
       throw new BookingError(
         422,
-        'Set the lowest and highest expected price. Customers reserve with half of the highest.',
+        'Set the lowest and highest expected price. Customers see it as a guide and pay your final price.',
         'quote_range_required',
       );
     const locationId = location(identity, input.locationId);
@@ -1215,14 +1212,17 @@ export class BookingEngine {
         : {}),
     };
   }
-  /** What reserving a quote asks: half of the top of the range now, the rest once the final price is known. */
+  /**
+   * What asking for a quote costs: nothing (owner, 2 Dec 2026: "Price first, then pay full", replacing the 25 Nov
+   * half-of-the-top deposit). The range is guidance; the business sends its final price, and the customer then pays
+   * it in full through NexG.
+   */
   private quoteReservation(range: { minMinor: number; maxMinor: number; note?: string }) {
-    const deposit = quoteDeposit(range.maxMinor);
     return {
       quoteRange: { ...range },
       totalDueMinor: range.maxMinor,
-      dueNowMinor: deposit,
-      balanceMinor: range.maxMinor - deposit,
+      dueNowMinor: 0,
+      balanceMinor: 0,
       paymentPolicyId: PREPAID_POLICY,
       indicative: true,
       binding: false,
@@ -2372,21 +2372,38 @@ export class BookingEngine {
         (!requestOnly || paidTour) &&
         !pricing.indicative &&
         pricing.totalDueMinor > 0;
+      // A rental's deposit is paid with it and owed back on return (owner, 11 Nov 2026: per day + deposit, at
+      // booking, deposit back on return). Only a deposit the business set in its rental terms.
+      const deposit = n.rentalTerms?.depositMinor;
+      if (
+        prepaid &&
+        (n.model === 'ASSET_INTERVAL' || n.model === 'STORAGE') &&
+        Number.isSafeInteger(deposit) &&
+        deposit > 0
+      ) {
+        pricing.securityDepositMinor = deposit;
+        pricing.totalDueMinor += deposit;
+      }
       if (prepaid) {
         pricing.dueNowMinor = pricing.totalDueMinor;
         pricing.balanceMinor = 0;
       }
-      // A customer reserves a quote by paying half of the top of its range (owner, 25 Nov 2026).
-      const quoteReserve = publicOnly && n.model === 'REQUEST_QUOTE' && !externalPrice;
-      if (quoteReserve && !reservableQuote(n))
-        throw new BookingError(
-          409,
-          'This business has not set a price range for this yet.',
-          'quote_range_required',
+      // A customer asks for a quote for nothing; the business prices it, then the customer pays the final price in
+      // full through NexG (owner, 2 Dec 2026). `quoteReserve` marks such a request; it is never held.
+      // An airport transfer the business quotes per trip goes the same way (owner, 2 Dec 2026; gap 12).
+      const quoteReserve =
+        publicOnly &&
+        (n.model === 'REQUEST_QUOTE' ||
+          (n.model === 'TRANSFER' && n.intakeMode === 'request_quote')) &&
+        !externalPrice;
+      if (quoteReserve)
+        Object.assign(
+          pricing,
+          reservableQuote(n)
+            ? this.quoteReservation(n.quoteRange)
+            : { dueNowMinor: 0, balanceMinor: 0, indicative: true, binding: false },
         );
-      if (quoteReserve) Object.assign(pricing, this.quoteReservation(n.quoteRange));
-      const paymentRequired =
-        prepaid || quoteReserve || n.requiresPayment === true || pricing.dueNowMinor > 0;
+      const paymentRequired = prepaid || n.requiresPayment === true || pricing.dueNowMinor > 0;
       const id = publicId(),
         token = customerToken;
       let bookingCode: string | undefined;
@@ -2439,7 +2456,7 @@ export class BookingEngine {
         configurationRevision: b.configuration?.revision,
         acceptedConfiguration: structuredClone(b.configuration ?? {}),
         status:
-          input.hold || quoteReserve || (paymentRequired && (!requestOnly || prepaid))
+          input.hold || (paymentRequired && (!requestOnly || prepaid))
             ? 'held'
             : requestOnly
               ? 'pending'
@@ -2461,7 +2478,7 @@ export class BookingEngine {
           version: n.policyVersion,
           terms: {
             payment: quoteReserve
-              ? `Pay half of the top of the price range through NexG within ${PREPAID_HOLD_MINUTES} minutes to reserve. The business then sends its final price: you pay the rest, or get back what you paid above it.`
+              ? 'Nothing is paid to ask. The business sends its final price; you then pay it in full through NexG to confirm.'
               : prepaid
                 ? `Pay the full amount through NexG within ${PREPAID_HOLD_MINUTES} minutes to confirm; until then the time is held for you.`
                 : 'No online prepayment; pay the merchant separately.',
@@ -2470,11 +2487,11 @@ export class BookingEngine {
         },
         custodyState: CUSTODY_MODELS.has(n.model) ? 'not_started' : undefined,
         createdBy: identity.userId,
-        // The range the quote was reserved against: its deposit and its final price are read from it.
-        ...(quoteReserve ? { quoteRange: { ...n.quoteRange } } : {}),
-        // A request paid up front (a reserved quote, a paid tour) waits for its payment as long as a prepaid
-        // booking does.
-        ...(quoteReserve || (prepaid && requestOnly)
+        // The range the business gave as guidance, when it gave one.
+        ...(quoteReserve && n.quoteRange ? { quoteRange: { ...n.quoteRange } } : {}),
+        ...(quoteReserve ? { priceFirstQuote: true } : {}),
+        // A request paid up front (a paid tour) waits for its payment as long as a prepaid booking does.
+        ...(prepaid && requestOnly
           ? { expiresAt: new Date(this.clock() + PREPAID_HOLD_MINUTES * 60000).toISOString() }
           : {}),
         ...(prepaid && requestOnly ? { prepaidRequest: true } : {}),
@@ -2710,6 +2727,15 @@ export class BookingEngine {
       };
     }
   }
+  /** One booking as the business sees it, with its driver's position (gap 12, 3 Dec 2026). */
+  async merchantBooking(identity: Identity, id: string) {
+    const { doc } = await this.locateBooking(identity, id, this.request(identity));
+    const positions = await this.driverPositions(identity, [doc]);
+    return this.withPosition(
+      this.bookingView(doc, 'merchant'),
+      positions.get(String(doc.publicId)),
+    );
+  }
   async customerBooking(identity: Identity, id: string, token: string | undefined) {
     const { doc } = await this.locateBooking(identity, id, this.request(identity));
     this.assertCustomerToken(doc, token);
@@ -2884,6 +2910,22 @@ export class BookingEngine {
       doc,
       collection as 'reservations' | 'booking-requests',
     );
+  }
+  /**
+   * NexG's API (POST /v1/reservations/{id}/steps): a specialist booking's setup as customers see it, and the exact
+   * price an acceptance step must name (specialist-runtime.ts checks it against pricing.totalMinor).
+   */
+  async platformWorkflowContext(
+    identity: Identity,
+    id: string,
+  ): Promise<{ descriptor: Doc | undefined; priceMinor: number | undefined }> {
+    requirePlatform(identity);
+    const { doc } = await this.locateBooking(identity, id, this.request(identity));
+    const n = doc.nexg ?? {};
+    return {
+      descriptor: specialistBookingView(n)?.descriptor as Doc | undefined,
+      priceMinor: n.pricing?.totalMinor,
+    };
   }
   /** NexG's API (GET /v1/reservations): a page of the business's bookings, oldest change first. */
   async platformReservations(identity: Identity, options: ReservationPageOptions = {}) {
@@ -3291,6 +3333,14 @@ export class BookingEngine {
                 workState: 'completed',
                 releasedAt: new Date(this.clock()).toISOString(),
                 completionEvidence: evidence,
+                // A rental's deposit paid through NexG is owed back once it is returned (owner, 11 Nov 2026:
+                // "deposit back on return"). Finance refunds it; the business can record deductions first.
+                ...(n.pricing?.securityDepositMinor > 0 && (n.paidMinor ?? 0) > 0
+                  ? {
+                      pricing: { ...n.pricing, refundDueMinor: n.pricing.securityDepositMinor },
+                      depositReturnDue: true,
+                    }
+                  : {}),
                 version: n.version + 1,
               },
             },
@@ -3346,7 +3396,10 @@ export class BookingEngine {
           );
         // A reserved quote is accepted with the business's final price: the balance is the final price less what was
         // paid, and a final price below what was paid is owed back (owner, 25 Nov 2026).
-        const quoted = action === 'accept' && n.quoteRange && n.model === 'REQUEST_QUOTE';
+        const quoted =
+          action === 'accept' &&
+          (n.quoteRange || n.priceFirstQuote) &&
+          (n.model === 'REQUEST_QUOTE' || n.priceFirstQuote);
         const finalMinor = quoted
           ? integer(input.finalPriceMinor, 'Final price', 0, 1e11)
           : undefined;
@@ -3372,6 +3425,10 @@ export class BookingEngine {
             nexg: {
               ...n,
               ...(finalPricing ? { pricing: finalPricing, priceMinor: finalMinor } : {}),
+              // A priced quote now waits for the customer's payment through NexG (owner, 2 Dec 2026).
+              ...(finalPricing && finalPricing.balanceMinor > 0
+                ? { requiresPayment: true, paymentState: 'awaiting_payment' }
+                : {}),
               status:
                 collection === 'booking-requests'
                   ? action === 'accept'
@@ -3993,15 +4050,15 @@ export class BookingEngine {
     );
   }
   /**
-   * A reserved quote's payment: the deposit (half of the top of the range) while it waits for it, which sends the
-   * request to the business; then, once the business accepted it with its final price, exactly the balance, also
-   * after the work has started or finished.
+   * A quote's payment: once the business accepted it with its final price, exactly what is left of that price (the
+   * whole of it for a quote asked under the 2 Dec 2026 price-first rule), also after the work has started or
+   * finished. A quote reserved under the old 25 Nov rule still takes its deposit while held.
    */
   private async settleQuotePayment(identity: Identity, req: any, id: string, doc: Doc, input: Doc) {
     const n = doc.nexg ?? {};
     const state = doc.status ?? n.status;
     if (
-      !(n.quoteRange || n.prepaidRequest) ||
+      !(n.quoteRange || n.priceFirstQuote || n.prepaidRequest || n.specialistPricedForNexg) ||
       n.acceptedPolicies?.paymentPolicyId !== PREPAID_POLICY
     )
       throw new BookingError(
@@ -4025,9 +4082,12 @@ export class BookingEngine {
     const depositStep = state === 'held' && paidBefore === 0;
     const due = depositStep
       ? (n.pricing?.dueNowMinor ?? 0)
-      : QUOTE_BALANCE_STATES.has(state) && n.pricing?.finalMinor !== undefined
-        ? Math.max(n.pricing.finalMinor - paidBefore + (n.refundedMinor ?? 0), 0)
-        : 0;
+      : n.specialistPricedForNexg && !['cancelled', 'expired'].includes(state)
+        ? // A specialist job the business priced (laundry weighed, a repair diagnosed): its whole price.
+          Math.max((n.pricing?.totalDueMinor ?? 0) - paidBefore + (n.refundedMinor ?? 0), 0)
+        : QUOTE_BALANCE_STATES.has(state) && n.pricing?.finalMinor !== undefined
+          ? Math.max(n.pricing.finalMinor - paidBefore + (n.refundedMinor ?? 0), 0)
+          : 0;
     if (depositStep && expired)
       throw new BookingError(
         409,

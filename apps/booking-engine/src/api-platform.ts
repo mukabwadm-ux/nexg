@@ -268,15 +268,191 @@ export async function platformAccept(
   key?: string,
 ): Promise<ApiReservation> {
   const manager = managerOf(identity);
-  const body = fields(input, ['expected_version'], ['expected_version']);
+  const body = fields(input, ['expected_version', 'final_price_cents'], ['expected_version']);
   const expectedVersion = version(body.expected_version);
+  const current = await engine.platformReservation(identity, id);
+  if (current.workflow)
+    throw new BookingError(
+      422,
+      'This booking runs through its own steps: send one of workflow.next_steps to POST /v1/reservations/{id}/steps.',
+      'specialist_command_required',
+    );
+  // A price-first quote (owner, 2 Dec 2026) is accepted with the business's final price, which the customer then
+  // pays in full through NexG. Anything else has its price already.
+  if (current.price_required && body.final_price_cents === undefined)
+    throw new BookingError(
+      422,
+      'This is a quote: accept it with final_price_cents, the price the customer then pays in full.',
+      'final_price_required',
+    );
+  if (!current.price_required && body.final_price_cents !== undefined)
+    throw new BookingError(
+      422,
+      'final_price_cents is only for a quote whose price_required is true.',
+      'invalid_input',
+    );
+  const change = {
+    expectedVersion,
+    ...(body.final_price_cents !== undefined ? { finalPriceMinor: body.final_price_cents } : {}),
+  };
+  // A quote is accepted with its price (the engine's 'accept' takes it); confirming would skip the price.
+  if (current.price_required) {
+    await engine.changeBooking(manager, id, 'accept', change, key);
+    return engine.platformReservation(identity, id);
+  }
   try {
-    await engine.changeBooking(manager, id, 'confirm', { expectedVersion }, key);
+    await engine.changeBooking(manager, id, 'confirm', change, key);
   } catch (error) {
     // A work request is accepted rather than confirmed: it reserves no time.
     if (!(error instanceof BookingError && error.code === 'nonblocking_request')) throw error;
-    await engine.changeBooking(manager, id, 'accept', { expectedVersion }, key);
+    await engine.changeBooking(manager, id, 'accept', change, key);
   }
+  return engine.platformReservation(identity, id);
+}
+
+/** Steps that need the customer's agreement to the current price, recorded by the business. */
+const ACCEPTANCE_STEPS = new Set([
+  'AcceptTourScope',
+  'AcceptLinkedScope',
+  'AcceptProductionScope',
+  'AcceptFreightQuote',
+  'ActivateMembership',
+  'ApproveProcessingPrice',
+  'AcceptFixedScopeServiceJob',
+  'ApproveServiceJob',
+]);
+/** Steps that commit the business's resources and suppliers. */
+const COMMITMENT_STEPS = new Set([
+  'ConfirmTour',
+  'ConfirmCollectionLeg',
+  'CommitProduction',
+  'ConfirmFreightBooking',
+  'ConfirmServiceWorkSlot',
+  'ConfirmServiceIntakeSlot',
+  'ConfirmCustomerDropoffPromise',
+]);
+const QUOTE_STEPS = new Set(['IssueSpecialistQuote', 'IssueServiceQuote']);
+/** Steps that need no note of what happened (as in the merchant console). */
+const NO_NOTE_STEPS = new Set([...ACCEPTANCE_STEPS, ...COMMITMENT_STEPS, 'ExpireMembership']);
+
+function stepWindow(value: unknown, name: string) {
+  const w = value && typeof value === 'object' ? (value as Doc) : null;
+  if (!w || typeof w.starts_at !== 'string' || typeof w.ends_at !== 'string')
+    throw new BookingError(422, `${name} needs starts_at and ends_at.`, 'invalid_input');
+  return { startTime: w.starts_at, endTime: w.ends_at };
+}
+
+/**
+ * POST /v1/reservations/{id}/steps: one step of a specialist booking (a tour,
+ * laundry pickup and return, made to order, a membership, freight, a service
+ * job), exactly as the merchant console sends it (specialist-details.tsx), so
+ * the workflow's own rules (specialist-runtime.ts) decide. Only the steps the
+ * booking lists in workflow.next_steps are taken; the API's snake_case fields
+ * become the console's command body here.
+ */
+export async function platformStep(
+  engine: BookingEngine,
+  identity: Identity,
+  id: string,
+  input: unknown,
+  key?: string,
+): Promise<ApiReservation> {
+  const manager = managerOf(identity);
+  const body = fields(
+    input,
+    [
+      'expected_version',
+      'step',
+      'note',
+      'price_cents',
+      'findings',
+      'parts_required',
+      'parts_reference',
+      'supplier_references',
+      'customer_agreed',
+      'processing',
+      'return_window',
+      'workload',
+      'cancelled_booking_id',
+    ],
+    ['expected_version', 'step'],
+  );
+  const expectedVersion = version(body.expected_version);
+  const step = typeof body.step === 'string' ? body.step : '';
+  const current = await engine.platformReservation(identity, id);
+  if (!current.workflow)
+    throw new BookingError(
+      422,
+      'This booking has no workflow steps: use accept, start, complete or cancel.',
+      'no_workflow',
+    );
+  if (!current.workflow.next_steps.includes(step))
+    throw new BookingError(
+      409,
+      current.workflow.next_steps.length
+        ? `${step || 'That step'} is not possible now. Next: ${current.workflow.next_steps.join(', ')}.`
+        : 'This workflow is finished: no step is possible.',
+      'invalid_transition',
+    );
+  const command: Doc = { command: step, expectedVersion };
+  const context = await engine.platformWorkflowContext(identity, id);
+  if (ACCEPTANCE_STEPS.has(step)) {
+    if (body.customer_agreed !== true)
+      throw new BookingError(
+        422,
+        'Send customer_agreed: true once the customer has agreed the current price.',
+        'customer_agreement_required',
+      );
+    command.approval = { version: current.workflow.scope_version, priceMinor: context.priceMinor };
+  }
+  if (QUOTE_STEPS.has(step)) {
+    if (!Number.isSafeInteger(body.price_cents))
+      throw new BookingError(
+        422,
+        'Send price_cents: the price for the agreed scope.',
+        'invalid_input',
+      );
+    command.scopeVersion = current.workflow.scope_version;
+    command.serviceSubtotalMinor = body.price_cents;
+  }
+  if (step === 'IssueServiceQuote') {
+    command.findings = note(body.findings, 'findings', 2000);
+    command.partsRequired = body.parts_required === true;
+  }
+  if (step === 'StartRepair' && body.parts_reference !== undefined)
+    command.partsConfirmation = {
+      reference: note(body.parts_reference, 'parts_reference', 200),
+      verification: 'merchant_asserted',
+    };
+  if (COMMITMENT_STEPS.has(step) && body.supplier_references !== undefined) {
+    if (!Array.isArray(body.supplier_references))
+      throw new BookingError(422, 'supplier_references is a list.', 'invalid_input');
+    command.supplierConfirmations = body.supplier_references.map((entry: Doc) => ({
+      componentId: note(entry?.component_id, 'component_id', 128),
+      reference: note(entry?.reference, 'reference', 200),
+      verification: 'merchant_asserted',
+    }));
+  }
+  if (step === 'ApproveProcessingPrice' && body.workload !== undefined) {
+    // An assessed laundry load: when it is processed and returned, and how much it is.
+    const descriptor = context.descriptor ?? {};
+    const scale = Number.isSafeInteger(descriptor.quantityScale) ? descriptor.quantityScale : 0;
+    if (typeof body.workload !== 'number' || !(body.workload > 0))
+      throw new BookingError(422, 'workload is the assessed amount, above 0.', 'invalid_input');
+    command.processing = stepWindow(body.processing, 'processing');
+    command.outgoing = stepWindow(body.return_window, 'return_window');
+    command.workload = {
+      quantityMinor: Math.round(body.workload * 10 ** scale),
+      unit: descriptor.processingUnit,
+      scale,
+    };
+  }
+  if (step === 'RestoreEntitlementCredit')
+    command.cancelledBooking = {
+      bookingId: note(body.cancelled_booking_id, 'cancelled_booking_id', 128),
+    };
+  if (!NO_NOTE_STEPS.has(step)) command.evidence = note(body.note, 'A note on what happened', 2000);
+  await engine.changeBooking(manager, id, 'workflow', command, key);
   return engine.platformReservation(identity, id);
 }
 
@@ -646,7 +822,21 @@ export async function platformDriver(
   input: unknown,
   key?: string,
 ): Promise<ApiReservation> {
-  const manager = managerOf(identity);
+  await setDriver(engine, managerOf(identity), id, input, key);
+  return engine.platformReservation(identity, id);
+}
+
+/**
+ * Sets or clears a reservation's driver: NexG's API (above) and the business's own
+ * calendar (PUT /v1/bookings/{id}/driver, gap 12, 3 Dec 2026) share this one step.
+ */
+export async function setDriver(
+  engine: BookingEngine,
+  manager: Identity,
+  id: string,
+  input: unknown,
+  key?: string,
+): Promise<void> {
   const body = fields(input, ['expected_version', 'driver'], ['expected_version', 'driver']);
   const expectedVersion = version(body.expected_version);
   const driver = body.driver === null ? null : normalizeDriver(body.driver);
@@ -693,5 +883,4 @@ export async function platformDriver(
     });
     return { id };
   });
-  return engine.platformReservation(identity, id);
 }

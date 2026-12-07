@@ -1,11 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@nexg/db';
 
-import {
-  bookingEngineEnabledForMerchant,
-  localBookingSandboxEnabled,
-  MERCHANT_BOOKING_ID,
-} from './bridge';
+import { localBookingSandboxEnabled, MERCHANT_BOOKING_ID } from './bridge';
 
 /** Public booking requires the existing anonymously visible live merchant. */
 export async function publicMerchantBookingAccess(
@@ -44,20 +40,9 @@ export async function publicMerchantBookingAccess(
       const tenant = await testTenantAccess(request, url, key, businessId);
       if (tenant !== 'available') return tenant;
     }
-    if (
-      checkLegacyInventory &&
-      process.env.NODE_ENV === 'production' &&
-      bookingEngineEnabledForMerchant(businessId, process.env)
-    ) {
-      const { data: resources, error: resourceError } = await client
-        .from('bookable_resource')
-        .select('id')
-        .eq('merchant_id', businessId)
-        .eq('active', true)
-        .limit(1);
-      if (resourceError || !resources) return 'unavailable';
-      if (resources.length > 0) return 'not_found';
-    }
+    // Engine intake opens even where the old board still has resources: the engine runs every
+    // booking once it is on (owner, 2 Dec 2026). `checkLegacyInventory` is kept for callers.
+    void checkLegacyInventory;
     return 'available';
   } catch {
     return 'unavailable';

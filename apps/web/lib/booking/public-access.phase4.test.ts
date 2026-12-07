@@ -72,17 +72,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 describe('public booking publication', () => {
-  it('blocks new engine intake while a production merchant still offers Supabase resources', async () => {
+  it('opens engine intake even while the old board still offers resources (owner, 2 Dec 2026)', async () => {
     vi.stubEnv('BOOKING_ENGINE_URL', 'https://booking.example.test');
     vi.stubEnv('BOOKING_BRIDGE_SECRET', 's'.repeat(40));
     await expect(publicMerchantBookingAccess(request(), merchantId)).resolves.toBe('available');
     legacyResult.data = [{ id: 'old-resource' }];
-    await expect(publicMerchantBookingAccess(request(), merchantId)).resolves.toBe('not_found');
-    await expect(publicMerchantBookingAccess(request(), merchantId, false)).resolves.toBe(
-      'available',
-    );
-    legacyResult = { data: null, error: { message: 'Unavailable' } };
-    await expect(publicMerchantBookingAccess(request(), merchantId)).resolves.toBe('unavailable');
+    await expect(publicMerchantBookingAccess(request(), merchantId)).resolves.toBe('available');
   });
   it('requires the anonymously visible live merchant rather than an authenticated owner draft', async () => {
     await expect(publicMerchantBookingAccess(request(), merchantId)).resolves.toBe('available');

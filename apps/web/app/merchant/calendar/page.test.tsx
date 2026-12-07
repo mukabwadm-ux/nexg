@@ -39,12 +39,12 @@ describe('merchant Calendar', () => {
     expect(redirect).not.toHaveBeenCalled();
   });
   it.each(['legacy', 'unavailable'])(
-    'keeps the existing board for booking state %s',
+    'opens the engine Calendar even while the old board has booking state %s (owner, 2 Dec 2026)',
     async (state) => {
       vi.stubEnv('BOOKING_ENGINE_URL', 'https://booking.example.test');
       vi.stubEnv('BOOKING_BRIDGE_SECRET', 'a'.repeat(32));
       legacyBookingState.mockResolvedValue(state);
-      await expect(MerchantCalendarPage()).rejects.toThrow('redirect:/merchant/bookings');
+      await expect(MerchantCalendarPage()).resolves.toBeTruthy();
     },
   );
 });

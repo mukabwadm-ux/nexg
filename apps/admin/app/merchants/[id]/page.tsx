@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 
 import {
+  decideApiLiveAccess,
   deleteMerchant,
   goLive,
   setApiBookingAccess,
@@ -26,7 +27,9 @@ import { MerchantLifecycleActions } from '@/components/merchant-lifecycle-action
 import { PitchPanel, type Preview } from '@/components/featured/pitch-panel';
 import { OnboardingRecord } from '@/components/onboarding-record';
 import { applicationAnswerGroups } from '@/lib/application-answers';
+import { parseLiveAccessRows, type LiveAccessRow } from '@/lib/api-live-access';
 import { ApiBookingsCard } from '@/components/merchants/api-bookings-card';
+import { ApiLiveAccessCard } from '@/components/merchants/api-live-access-card';
 import { MerchantCommissionCard } from '@/components/merchants/commission-card';
 import {
   PaystackPayoutsCard,
@@ -227,6 +230,23 @@ export default async function MerchantApplicationPage({
     ? ((await supabase.rpc('rpc_api_booking_access_read', { p_merchant_id: params.id }))
         .data as ApiBookingAccess | null)
     : null;
+  // NexG confirms a merchant's live API connection (20270391000100): super
+  // admins, and Merchant Ops in this merchant's city. There is no
+  // single-merchant staff read, so this picks the merchant out of the list.
+  // The read fails before that migration, or for a city it does not reach,
+  // and the card stays away.
+  const canDecideLiveAccess =
+    staff.isSuperAdmin ||
+    (staff.roles.includes('merchant_ops') &&
+      (staff.allCities || (!!city?.name && staff.cities.includes(city.name))));
+  let liveAccess: { row: LiveAccessRow | null } | null = null;
+  if (canDecideLiveAccess) {
+    const { data, error } = await supabase.rpc('rpc_api_live_access_staff');
+    if (!error)
+      liveAccess = {
+        row: parseLiveAccessRows(data).find((r) => r.merchant_id === params.id) ?? null,
+      };
+  }
   // The commission agreed with this merchant. The read refuses staff who do
   // not work the merchant (and answers nothing before 20270306000100), and
   // the card stays away.
@@ -516,6 +536,17 @@ export default async function MerchantApplicationPage({
                 onSave={async (enabled, monthlyLimitKes, note) => {
                   'use server';
                   return setApiBookingAccess(params.id, enabled, monthlyLimitKes, note);
+                }}
+              />
+            )}
+
+            {liveAccess && (
+              <ApiLiveAccessCard
+                merchantId={params.id}
+                access={liveAccess.row}
+                onDecide={async (decision, note) => {
+                  'use server';
+                  return decideApiLiveAccess(params.id, decision, note);
                 }}
               />
             )}

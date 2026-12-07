@@ -11,6 +11,7 @@ import {
   problem,
 } from '@/lib/booking/bridge';
 import { publicMerchantBookingAccess } from '@/lib/booking/public-access';
+import { webBookingSession } from '@/lib/booking/web-session';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -83,9 +84,13 @@ async function route(
   }
 
   // The Consumer app: its Supabase session as a bearer token, never a cookie.
-  const app = await appBookingSession(request);
-  if (app.kind === 'invalid')
+  // The website: its own Supabase sign-in cookie (gap 2, 3 Dec 2026). Either way
+  // the booking is saved to the customer's account (customer_engine_booking),
+  // so it can be paid online and listed in their account.
+  const bearer = await appBookingSession(request);
+  if (bearer.kind === 'invalid')
     return problem(401, 'Your sign-in has expired. Sign in again.', 'sign_in_required');
+  const app = bearer.kind === 'signed_in' ? bearer : await webBookingSession();
   if (app.kind === 'signed_in') {
     // Accounts and guest (temporary) sessions both book (owner, 19 Nov 2026):
     // the engine holds the booking until it is paid, then confirms it.

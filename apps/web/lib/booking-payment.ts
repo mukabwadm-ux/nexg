@@ -51,6 +51,7 @@ interface SavedBooking {
 
 interface EngineBooking {
   status?: unknown;
+  paymentState?: unknown;
   model?: unknown;
   priceMinor?: unknown;
   paidMinor?: unknown;
@@ -96,9 +97,9 @@ export function stepFor(booking: EngineBooking, payInFull: boolean): Step | 'not
     typeof booking.expiresAt === 'string' && !Number.isNaN(Date.parse(booking.expiresAt))
       ? new Date(booking.expiresAt).toISOString()
       : null;
-  // A quote is reserved with half of the top of its range, never paid to the top (owner, 25 Nov 2026); once the
-  // business accepts it with its final price, the balance is the final price less what was paid, and it stays
-  // payable after the work has started or finished.
+  // A quote costs nothing to ask (owner, 2 Dec 2026: price first, then pay in full). Once the business accepts it
+  // with its final price, the whole price is due (or, for a quote reserved under the old 25 Nov deposit rule, the
+  // rest of it), and it stays payable after the work has started or finished.
   const quote = booking.model === 'REQUEST_QUOTE';
   if (booking.status === 'held') {
     const deposit = cents(booking.pricing?.dueNowMinor);
@@ -109,12 +110,18 @@ export function stepFor(booking: EngineBooking, payInFull: boolean): Step | 'not
   }
   if (quote)
     return QUOTE_BALANCE_STATES.has(String(booking.status)) &&
-      cents(booking.pricing?.finalMinor) !== null &&
-      paid > 0
-      ? { step: 'balance', amount: remaining, expiresAt: null }
+      cents(booking.pricing?.finalMinor) !== null
+      ? { step: paid > 0 ? 'balance' : 'full', amount: remaining, expiresAt: null }
       : 'nothing';
   if (booking.status === 'confirmed' && paid > 0)
     return { step: 'balance', amount: remaining, expiresAt: null };
+  // A job the business priced after looking at it (laundry weighed, a repair diagnosed) waits for its
+  // whole price before the work goes on (owner, 2 Dec 2026).
+  if (
+    booking.paymentState === 'awaiting_payment' &&
+    !['cancelled', 'expired', 'completed'].includes(String(booking.status))
+  )
+    return { step: paid > 0 ? 'balance' : 'full', amount: remaining, expiresAt: null };
   return 'closed';
 }
 
@@ -215,6 +222,9 @@ function bookingTarget(rawId: string) {
         return begun.data as { reference: string; amount_cents: number };
       },
       metadata: { booking_id: row.id, step: 'booking' },
+      /* Back from Paystack's card page to the customer's bookings, where the
+         booking shows paid once Paystack's signed answer arrives. */
+      callbackUrl: (site) => `${site}/account?tab=bookings`,
       afterPaid: async () => {
         await settleBookings(supabase);
       },
