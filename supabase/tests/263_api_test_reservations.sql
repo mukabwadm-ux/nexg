@@ -46,7 +46,7 @@ $$;
 
 -- ═══════════════════════════════════════════════════════════════ who may call
 
-select ok(not has_function_privilege('anon', 'public.rpc_reservation_create_api_test(text, jsonb)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.rpc_reservation_create_api_test(text, jsonb, jsonb)', 'execute'),
   'anon cannot make test reservations');
 select ok(not has_function_privilege('authenticated', 'public.rpc_reservation_act_api_test(text, uuid, text, jsonb)', 'execute'),
   'a signed-in user cannot act on them');
