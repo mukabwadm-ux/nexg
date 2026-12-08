@@ -4720,10 +4720,16 @@ export type Database = {
       api_test_order: {
         Row: {
           api_key_id: string | null;
+          branch: Json | null;
+          channel: string;
           created_at: string;
           currency: string;
+          decline_note: string | null;
+          decline_reason: string | null;
           dropoff_label: string | null;
+          fulfilment: string;
           id: string;
+          items: NonNullable<Json>;
           merchant_id: string;
           payload: NonNullable<Json>;
           payment_method: string;
@@ -4732,19 +4738,27 @@ export type Database = {
           price_source: string;
           quantity: number;
           reference: string;
+          refund_cents: number | null;
           rider_assigned_at: string | null;
           scheduled_for: string | null;
           service: string;
           stage: string;
+          subtotal_cents: number | null;
           total_cents: number;
         };
         ComputedFields: never;
         Insert: {
           api_key_id?: string | null;
+          branch?: Json | null;
+          channel?: string;
           created_at?: string;
           currency?: string;
+          decline_note?: string | null;
+          decline_reason?: string | null;
           dropoff_label?: string | null;
+          fulfilment?: string;
           id?: string;
+          items?: NonNullable<Json>;
           merchant_id: string;
           payload: NonNullable<Json>;
           payment_method?: string;
@@ -4753,18 +4767,26 @@ export type Database = {
           price_source: string;
           quantity: number;
           reference: string;
+          refund_cents?: number | null;
           rider_assigned_at?: string | null;
           scheduled_for?: string | null;
           service: string;
           stage?: string;
+          subtotal_cents?: number | null;
           total_cents: number;
         };
         Update: {
           api_key_id?: string | null;
+          branch?: Json | null;
+          channel?: string;
           created_at?: string;
           currency?: string;
+          decline_note?: string | null;
+          decline_reason?: string | null;
           dropoff_label?: string | null;
+          fulfilment?: string;
           id?: string;
+          items?: NonNullable<Json>;
           merchant_id?: string;
           payload?: NonNullable<Json>;
           payment_method?: string;
@@ -4773,10 +4795,12 @@ export type Database = {
           price_source?: string;
           quantity?: number;
           reference?: string;
+          refund_cents?: number | null;
           rider_assigned_at?: string | null;
           scheduled_for?: string | null;
           service?: string;
           stage?: string;
+          subtotal_cents?: number | null;
           total_cents?: number;
         };
         Relationships: [
@@ -4908,6 +4932,8 @@ export type Database = {
           offering_name: string;
           paid_cents: number;
           payment_state: string;
+          price_guide: Json | null;
+          price_required: boolean;
           quantity: number;
           refund_state: string | null;
           stage: string;
@@ -4917,6 +4943,8 @@ export type Database = {
           trip: Json | null;
           updated_at: string;
           version: number;
+          workflow: Json | null;
+          workflow_state: Json | null;
           fn_api_test_reservation_object: Json | null;
           fn_api_test_reservation_summary: Json | null;
         };
@@ -4934,6 +4962,8 @@ export type Database = {
           offering_name: string;
           paid_cents?: number;
           payment_state?: string;
+          price_guide?: Json | null;
+          price_required?: boolean;
           quantity?: number;
           refund_state?: string | null;
           stage?: string;
@@ -4943,6 +4973,8 @@ export type Database = {
           trip?: Json | null;
           updated_at?: string;
           version?: number;
+          workflow?: Json | null;
+          workflow_state?: Json | null;
         };
         Update: {
           created_at?: string;
@@ -4957,6 +4989,8 @@ export type Database = {
           offering_name?: string;
           paid_cents?: number;
           payment_state?: string;
+          price_guide?: Json | null;
+          price_required?: boolean;
           quantity?: number;
           refund_state?: string | null;
           stage?: string;
@@ -4966,6 +5000,8 @@ export type Database = {
           trip?: Json | null;
           updated_at?: string;
           version?: number;
+          workflow?: Json | null;
+          workflow_state?: Json | null;
         };
         Relationships: [
           {
@@ -76216,6 +76252,7 @@ export type Database = {
         Args: { p_channel: string; p_order_id: string; p_party: string; p_reveal?: boolean };
         Returns: Json;
       };
+      rpc_order_customer_api_test: { Args: { p_api_key: string; p_order: Json }; Returns: Json };
       rpc_order_manual_create: { Args: { p_payload: Json }; Returns: Json };
       rpc_order_mark: {
         Args: { p_detail?: Json; p_event: string; p_order_id: string; p_reason: string };
@@ -76282,6 +76319,16 @@ export type Database = {
         Returns: Json;
       };
       rpc_order_step_api: {
+        Args: {
+          p_api_key: string;
+          p_note?: string;
+          p_order_id: string;
+          p_reason?: string;
+          p_step: string;
+        };
+        Returns: Json;
+      };
+      rpc_order_step_api_test: {
         Args: {
           p_api_key: string;
           p_note?: string;
@@ -77246,13 +77293,14 @@ export type Database = {
         Returns: Json;
       };
       rpc_reservation_create_api_test: {
-        Args: { p_api_key: string; p_reservation: Json };
+        Args: { p_api_key: string; p_reservation: Json; p_workflow?: Json };
         Returns: Json;
       };
       rpc_reservation_move_api_test: {
         Args: { p_api_key: string; p_id: string; p_status: string };
         Returns: Json;
       };
+      rpc_reservation_pay_api_test: { Args: { p_api_key: string; p_id: string }; Returns: Json };
       rpc_reservation_read_api_test: {
         Args: {
           p_api_key: string;
@@ -77266,6 +77314,23 @@ export type Database = {
       };
       rpc_reservation_step_api_test: {
         Args: { p_api_key: string; p_id: string; p_input: Json; p_step: string };
+        Returns: Json;
+      };
+      rpc_reservation_workflow_api_test: {
+        Args: {
+          p_api_key: string;
+          p_expected_version: number;
+          p_id: string;
+          p_state: Json;
+          p_status: string;
+          p_step: string;
+          p_total_cents?: number;
+          p_view: Json;
+        };
+        Returns: Json;
+      };
+      rpc_reservation_workflow_read_api_test: {
+        Args: { p_api_key: string; p_id: string };
         Returns: Json;
       };
       rpc_resolve_location: { Args: { p_context?: Json }; Returns: Json };
