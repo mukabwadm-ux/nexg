@@ -54,6 +54,19 @@ await nexg.orders.decline(order.order_id, { reason: 'out_of_stock', note: 'No bi
 // 3. Keep prices and stock in step, up to 100 items a call.
 await nexg.catalogue.updateMany([{ id: itemId, available: false }]);`;
 
+const PRACTICE = `// With a test key (nexg_test_…).
+const nexg = new NexgClient({ apiKey: process.env.NEXG_TEST_KEY });
+
+// A customer orders from your shop: items from your own catalogue, paid by M-Pesa.
+const { order } = await nexg.sandbox.placeOrder();
+
+await nexg.orders.start(order.order_id); // preparing
+await nexg.orders.ready(order.order_id); // ready: a delivery looks for a rider
+
+// Try a decline on another one: a paid order is refunded in full.
+const second = await nexg.sandbox.placeOrder();
+await nexg.orders.decline(second.order.order_id, { reason: 'out_of_stock' });`;
+
 export default function ShopsGuidePage() {
   return (
     <DocPage
@@ -200,6 +213,13 @@ export default function ShopsGuidePage() {
           <Strong>Send test event</Strong> to check your handler and its signature check.
         </li>
         <li>
+          Place a test customer order with <C>POST /v1/test/orders</C>: it comes from your own
+          catalogue, at your main branch, and <C>booking.created</C> reaches your test endpoint with
+          its lines. Then start, ready and decline it with your test key, under the same rules and
+          with the same answers as a real order. Send <C>paid: false</C> to see start refused until
+          the customer pays.
+        </li>
+        <li>
           Try catalogue updates with a test key: the answer shows the change, nothing is saved.
         </li>
         <li>
@@ -207,13 +227,12 @@ export default function ShopsGuidePage() {
           the best way to check your mapping of lines, codes and branches.
         </li>
       </List>
-      <Callout tone="soon" title="Practice orders">
-        <p>
-          Sample customer orders for test keys, so start, ready and decline can be practised in the
-          sandbox. Until then, take your first steps on a real order with your team watching in the
-          portal, after NexG confirms.
-        </p>
-      </Callout>
+      <CodeBlock
+        className="mt-6"
+        code={PRACTICE}
+        language="javascript"
+        title="A practice order, with a test key"
+      />
 
       <H2 id="calls">The calls you use</H2>
       <CallList
@@ -223,6 +242,7 @@ export default function ShopsGuidePage() {
           'start-order',
           'ready-order',
           'decline-order',
+          'create-test-order',
           'list-catalogue-items',
           'update-catalogue-items',
           'update-catalogue-item',

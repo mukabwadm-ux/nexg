@@ -512,9 +512,32 @@ export type TestReservationRequest = {
     flight_number?: string | null;
   };
   notes?: string;
+  /** A quote: no price until you accept it with final_price_cents. Leave total_cents out. */
+  price_required?: boolean;
+  /** A quote's guide price, shown to the customer while they wait. */
+  price_guide?: {
+    min_cents: number;
+    max_cents: number;
+  };
   offering_name?: string;
-  /** For example TRANSFER (the default), TOUR or APPOINTMENT. */
+  /** For example TRANSFER (the default) or APPOINTMENT. A workflow kind (TOUR, LINKED_WINDOWS, PRODUCTION_DUE, ENTITLEMENT, FREIGHT, SERVICE_JOB) gets its own steps to practise. */
   offering_model?: string;
+};
+
+export type TestCustomerOrderRequest = {
+  items?: {
+    item_id: string;
+    quantity?: number;
+    variant_id?: string;
+  }[];
+  /** mpesa_stk (the default), card or cash_on_delivery. */
+  payment_method?: 'mpesa_stk' | 'card' | 'cash_on_delivery';
+  /** Which of your branches prepares it. Your main branch unless you say. */
+  branch_id?: string;
+  /** delivery (the default) or pickup: the customer collects it. */
+  fulfilment?: 'pickup' | 'delivery';
+  /** Paid at once (the default). false waits for payment, so start is refused. Cash is never paid up front. */
+  paid?: boolean;
 };
 
 export type ApiService = {

@@ -525,7 +525,7 @@ function orderStepParams(body: string): ParamDoc[] {
       type: 'string',
       required: true,
       description:
-        'A live key bound to your merchant, with merchant_write. Test keys are refused: the sandbox has no customer orders yet.',
+        'A key bound to your merchant, with merchant_write. A test key (nexg_test_…) takes the step on a test customer order from POST /v1/test/orders.',
     },
     { name: 'Content-Type', in: 'header', type: 'string', required: false, description: body },
   ];
@@ -537,12 +537,12 @@ function orderStepErrors(extra: ErrorDoc[]): ErrorDoc[] {
     {
       status: 403,
       code: 'not_found',
-      when: 'The key is not bound to a merchant, or it is a test key.',
+      when: 'The key is not bound to a merchant.',
     },
     {
       status: 404,
       code: 'not_found',
-      when: 'Your merchant has no customer order with that id. Bookings you made with POST /v1/orders and other merchants’ orders answer the same.',
+      when: 'Your merchant has no customer order with that id. Bookings you made with POST /v1/orders and other merchants’ orders answer the same, and a test key finds only its test customer orders.',
     },
     ...extra,
     { status: 500, code: 'internal_error', when: 'NexG could not change the order.' },
@@ -553,6 +553,7 @@ function orderStepErrors(extra: ErrorDoc[]): ErrorDoc[] {
 const ORDER_STEP_NOTES = [
   'The rules are the merchant portal’s own, held in the database, so your till and your team in the portal can never disagree. The order’s history says the API key took the step, and NexG’s audit log keeps the key’s prefix.',
   'Every change sends booking.status_changed to your webhook endpoints, and every new order sends booking.created with its lines and branch, so your system hears about an order without asking.',
+  'Practise first with a test key: Place a test customer order (POST /v1/test/orders) makes an order from your own catalogue, and start, ready and decline take it under the same rules, with the same answers. Its events go to your test endpoints.',
 ];
 
 export const ENDPOINTS: EndpointDoc[] = [
@@ -2229,6 +2230,119 @@ export const ENDPOINTS: EndpointDoc[] = [
     source: 'apps/api/app/v1/orders/route.ts',
   },
   {
+    slug: 'create-test-order',
+    method: 'POST',
+    host: 'api',
+    path: '/v1/test/orders',
+    status: 'live',
+    group: 'Orders',
+    title: 'Place a test customer order',
+    summary:
+      'Sandbox only: a customer order from your own catalogue, to practise start, ready and decline.',
+    description: [
+      'Makes a test order as if a customer had ordered from your shop on NexG: from your own catalogue, prepared at your main branch, paid by M-Pesa. booking.created goes to your test endpoints with its lines and branch, and List your orders with the same key shows it.',
+      'Then take it as your till will take real ones: Start preparing an order, Mark an order ready and Decline an order work on it with your test key, under the same rules and with the same answers. Nothing real is ordered, charged or delivered, and no rider is sent.',
+      'Every field is optional. Leave items out to take up to two items on sale in your catalogue (a sample line if it has none), or choose them. paid false leaves it waiting for payment, so you can see start refused; cash on delivery is never paid up front.',
+      'Test keys only. A live key is refused with 403: real orders come from customers. Test orders are kept 30 days, at most 500.',
+    ],
+    auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
+    rateCost: 5,
+    cache: 'no-store',
+    paginated: false,
+    params: [
+      {
+        name: 'X-Api-Key',
+        in: 'header',
+        type: 'string',
+        required: true,
+        description: 'A test key (nexg_test_…) bound to your merchant, with merchant_write.',
+      },
+      {
+        name: 'Content-Type',
+        in: 'header',
+        type: 'string',
+        required: false,
+        description: 'application/json, when you send a body.',
+      },
+    ],
+    example: {
+      body: {
+        items: [{ item_id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e', quantity: 2 }],
+        fulfilment: 'delivery',
+      },
+    },
+    requestResources: [
+      {
+        title: 'Test order',
+        at: 'body',
+        fields: [
+          {
+            name: 'items',
+            type: 'array',
+            description:
+              '1 to 20 of your catalogue items: {item_id, variant_id, quantity}. variant_id is one of the item’s versions; quantity is 1 to 50 (default 1). Leave it out to take up to two items for you.',
+          },
+          {
+            name: 'fulfilment',
+            type: "'delivery' | 'pickup'",
+            description: 'delivery (the default), or pickup: the customer collects it.',
+          },
+          {
+            name: 'payment_method',
+            type: "'mpesa_stk' | 'card' | 'cash_on_delivery'",
+            description: 'mpesa_stk (the default), card or cash_on_delivery.',
+          },
+          {
+            name: 'paid',
+            type: 'boolean',
+            description:
+              'true (the default): the payment went through. false: it waits for payment, so start is refused. Cash on delivery is paid on arrival.',
+          },
+          {
+            name: 'branch_id',
+            type: 'uuid',
+            description: 'The branch that prepares it. Your main branch unless you say.',
+          },
+        ],
+      },
+    ],
+    responseStatus: '201 Created',
+    responseExample: {
+      ok: true,
+      data: {
+        order: {
+          ...customerOrder('requested', 'placed'),
+          order_id: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a',
+          reference: 'TEST-261208-Q4M7ZX',
+          created_at: '2026-12-08T09:42:17.204+00:00',
+        },
+      },
+      meta: { api_version: 'v1' },
+    },
+    responseResources: ORDER_STEP_RESOURCES,
+    errors: [
+      ...credentialErrors('merchant_write', false),
+      {
+        status: 400,
+        code: 'invalid_request',
+        when: 'A field is unknown or out of range, an item or branch is not yours, or cash on delivery is marked paid.',
+      },
+      {
+        status: 403,
+        code: 'not_found',
+        when: 'The key is a live key, or it is not bound to a merchant.',
+      },
+      {
+        status: 409,
+        code: 'conflict',
+        when: 'Your merchant has 500 test orders. Older ones go after 30 days.',
+      },
+      UNEXPECTED_ERROR,
+    ],
+    since: '2026-12-08',
+    source: 'apps/api/app/v1/test/orders/route.ts',
+  },
+  {
     slug: 'move-test-order',
     method: 'POST',
     host: 'api',
@@ -2791,6 +2905,7 @@ export const ENDPOINTS: EndpointDoc[] = [
       'A customer booking on NexG confirms itself once it is paid, so one still waiting for payment is refused with 409.',
       'A quote, or a trip the customer asked you to price, has price_required true: accept it with final_price_cents. The customer then pays that price in full through NexG, and the booking is confirmed once paid.',
       'A booking with a workflow (a tour, laundry, made to order, a membership, freight, a service job) is not accepted here: send its next step to POST /v1/reservations/{id}/steps.',
+      'Practise a quote with a test key: make one with POST /v1/test/reservations and price_required true, accept it here with final_price_cents, then pay it with POST /v1/test/reservations/{id}/pay.',
     ],
     auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
     rateCost: 5,
@@ -3095,7 +3210,9 @@ export const ENDPOINTS: EndpointDoc[] = [
     summary: 'A sandbox reservation for trying your integration with a test key.',
     description: [
       'With a test key, makes a test reservation: a transfer for tomorrow under the name Test Guest unless you say otherwise. reservation.created goes to your test endpoints, and GET /v1/reservations with the same key lists it. Nothing real is booked or charged.',
-      'Accept, decline, reschedule, start, complete or cancel it, set its driver and share where they are, under the same rules as real reservations, or move it on with POST /v1/test/reservations/{id}/status. The developer console also sends a sample reservation event to a test endpoint. A total_cents above 0 makes it wait for payment, as a customer booking does. Test reservations are kept 30 days.',
+      'Accept, decline, reschedule, start, complete or cancel it, set its driver and share where they are, under the same rules as real reservations, or move it on with POST /v1/test/reservations/{id}/status. The developer console also sends a sample reservation event to a test endpoint. A total_cents above 0 makes it wait for payment, as a customer booking does; pay it with POST /v1/test/reservations/{id}/pay. Test reservations are kept 30 days.',
+      'price_required true makes a quote: it has no price until you accept it with final_price_cents.',
+      'A workflow offering_model (TOUR, LINKED_WINDOWS for laundry, PRODUCTION_DUE for made to order, ENTITLEMENT for a membership, FREIGHT or SERVICE_JOB) makes a sample booking of that kind with its own steps, run by the same workflow rules as live: take them with POST /v1/reservations/{id}/steps. Laundry, freight and service jobs start unpriced, and their quote step sets the price; the others are priced from total_cents, or a sample price. The sandbox does not hold your real staff, vehicles or times, so a step never fails for lack of them.',
     ],
     auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
     rateCost: 5,
@@ -3125,7 +3242,8 @@ export const ENDPOINTS: EndpointDoc[] = [
           {
             name: 'offering_model',
             type: 'string',
-            description: 'TRANSFER (the default), TOUR, APPOINTMENT or another model.',
+            description:
+              'TRANSFER (the default), APPOINTMENT or another model. TOUR, LINKED_WINDOWS, PRODUCTION_DUE, ENTITLEMENT, FREIGHT and SERVICE_JOB come with workflow steps.',
           },
           { name: 'starts_at', type: 'timestamp', description: 'Defaults to this hour tomorrow.' },
           { name: 'ends_at', type: 'timestamp', description: 'Defaults to an hour later.' },
@@ -3141,6 +3259,18 @@ export const ENDPOINTS: EndpointDoc[] = [
             name: 'total_cents',
             type: 'integer',
             description: 'Defaults to 0. Above 0 it waits for payment.',
+          },
+          {
+            name: 'price_required',
+            type: 'boolean',
+            description:
+              'true: a quote, with no price until you accept it with final_price_cents. Leave total_cents out. Not with a workflow offering_model.',
+          },
+          {
+            name: 'price_guide',
+            type: 'object',
+            description:
+              'With price_required: {min_cents, max_cents}, the guide price the customer sees while they wait.',
           },
         ],
       },
@@ -3180,7 +3310,11 @@ export const ENDPOINTS: EndpointDoc[] = [
     responseResources: [RESERVATION_RESOURCES[0]!],
     errors: [
       ...credentialErrors('merchant_write', false),
-      { status: 400, code: 'invalid_request', when: 'A field is unknown or out of range.' },
+      {
+        status: 400,
+        code: 'invalid_request',
+        when: 'A field is unknown or out of range, a quote has total_cents, or a workflow kind has price_required.',
+      },
       {
         status: 403,
         code: 'not_found',
@@ -3207,6 +3341,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     summary: 'Move a test reservation to confirmed, in_progress, completed or cancelled.',
     description: [
       'With a test key, moves a test reservation forward, as the customer and your team would move a real one: confirmed (as if the customer had paid), in_progress, completed, or cancelled before it is completed. reservation.status_changed goes to your test endpoints.',
+      'A booking with a workflow moves only by its own steps (POST /v1/reservations/{id}/steps), so this is refused for it with 400.',
     ],
     auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
     rateCost: 5,
@@ -3271,7 +3406,11 @@ export const ENDPOINTS: EndpointDoc[] = [
     ],
     errors: [
       ...credentialErrors('merchant_write', false),
-      { status: 400, code: 'invalid_request', when: 'The status is not one of the four.' },
+      {
+        status: 400,
+        code: 'invalid_request',
+        when: 'The status is not one of the four, or the booking has a workflow.',
+      },
       {
         status: 403,
         code: 'not_found',
@@ -3291,6 +3430,88 @@ export const ENDPOINTS: EndpointDoc[] = [
     ],
     since: '2026-11-27',
     source: 'apps/api/app/v1/test/reservations/[id]/status/route.ts',
+  },
+  {
+    slug: 'pay-test-reservation',
+    method: 'POST',
+    host: 'api',
+    path: '/v1/test/reservations/{id}/pay',
+    status: 'live',
+    group: 'Reservations',
+    title: 'Pay a test reservation',
+    summary: 'Sandbox only: the customer pays a test reservation’s total.',
+    description: [
+      'With a test key, the customer pays the test reservation’s total, as they would through NexG: a quote you accepted with its price, a reservation waiting for payment, or a workflow once a step has set its price, so the steps that wait for payment can go on.',
+      'A reservation with no workflow that is still waiting is confirmed, as a paid customer booking is. Paying again answers 200 with changed false. reservation.updated, or reservation.status_changed, goes to your test endpoints. No money moves.',
+    ],
+    auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
+    rateCost: 5,
+    cache: 'no-store',
+    paginated: false,
+    params: [
+      {
+        name: 'id',
+        in: 'path',
+        type: 'uuid',
+        required: true,
+        description: 'The test reservation’s id.',
+      },
+      keyHeader('merchant_write', 'A test key (nexg_test_…) only.'),
+    ],
+    example: { path: { id: '5b9e1c2d-3f4a-4b6c-8d7e-9f0a1b2c3d4e' } },
+    responseStatus: '200 OK',
+    responseExample: {
+      ok: true,
+      data: {
+        reservation: {
+          ...SAMPLE_WORKFLOW_RESERVATION,
+          id: '5b9e1c2d-3f4a-4b6c-8d7e-9f0a1b2c3d4e',
+          offering: { id: null, name: 'Test laundry', model: 'LINKED_WINDOWS' },
+          payment_state: 'paid',
+          total_cents: 120000,
+          paid_cents: 120000,
+          version: 7,
+        },
+        changed: true,
+      },
+      meta: { api_version: 'v1' },
+    },
+    responseResources: [
+      RESERVATION_RESOURCES[0]!,
+      {
+        title: 'Payment',
+        at: 'data',
+        fields: [
+          {
+            name: 'changed',
+            type: 'boolean',
+            description: 'false when it was already paid: nothing changed.',
+          },
+        ],
+      },
+    ],
+    errors: [
+      ...credentialErrors('merchant_write', false),
+      { status: 400, code: 'invalid_request', when: 'A body was sent that is not empty or {}.' },
+      {
+        status: 403,
+        code: 'not_found',
+        when: 'The key is a live key, or it is not bound to a merchant.',
+      },
+      {
+        status: 404,
+        code: 'not_found',
+        when: 'Your merchant has no test reservation with that id.',
+      },
+      {
+        status: 409,
+        code: 'conflict',
+        when: 'It is cancelled, or it has no price yet: accept a quote with its price first, or take the step that prices a workflow.',
+      },
+      UNEXPECTED_ERROR,
+    ],
+    since: '2026-12-08',
+    source: 'apps/api/app/v1/test/reservations/[id]/pay/route.ts',
   },
   {
     slug: 'create-reservation',
@@ -3641,8 +3862,9 @@ export const ENDPOINTS: EndpointDoc[] = [
       'Move a tour, laundry, made-to-order, membership, freight or service job to its next step.',
     description: [
       'Six kinds of booking run through their own steps rather than accept, start and complete: tours, laundry pickup and return, made to order, memberships, freight and service jobs. Their reservation has a workflow with the steps you can take now in workflow.next_steps. Send one as step, with what it needs. The answer is the reservation as it is now; reservation.updated goes to your endpoints, and reservation.status_changed too when its status changes.',
-      'Most steps record what happened in note: Collected two bags. A price step (IssueSpecialistQuote, IssueServiceQuote) sends price_cents, and the customer then pays it in full through NexG. An acceptance step (AcceptTourScope, ApproveProcessingPrice, ...) sends customer_agreed: true once the customer agreed the current price; a laundry load priced after weighing adds workload, processing and return_window. A commitment (ConfirmTour, ConfirmFreightBooking, ...) needs no note, and sends supplier_references when its setup names suppliers.',
+      'Most steps record what happened in note: Collected two bags. A price step (IssueSpecialistQuote, IssueServiceQuote) sends price_cents, and the customer then pays it in full through NexG. An acceptance step (AcceptTourScope, ApproveProcessingPrice, ...) sends customer_agreed: true once the customer agreed the current price, and so does StartDiagnosis, with a note, once the customer agreed the diagnosis; a laundry load priced after weighing adds workload, processing and return_window. A commitment (ConfirmTour, ConfirmFreightBooking, ...) needs no note, and sends supplier_references when its setup names suppliers.',
       'The same rules as your NexG merchant portal apply: a step that is not listed is refused with 409, and so is one the customer has not paid for yet.',
+      'Practise with a test key: POST /v1/test/reservations with a workflow offering_model makes a sample booking of that kind, and its steps run here under the same workflow rules. Pay it, when a step waits for payment, with POST /v1/test/reservations/{id}/pay.',
     ],
     auth: { kind: 'key', scope: 'merchant_write', merchantBound: true },
     rateCost: 5,
@@ -3656,10 +3878,7 @@ export const ENDPOINTS: EndpointDoc[] = [
         required: true,
         description: 'The reservation’s id.',
       },
-      keyHeader(
-        'merchant_write',
-        'Test reservations have no workflow yet, so a test key is refused.',
-      ),
+      keyHeader('merchant_write', 'A test key takes the steps of a test workflow booking.'),
       CHANGE_KEY,
     ],
     example: {
@@ -3772,13 +3991,13 @@ export const ENDPOINTS: EndpointDoc[] = [
       {
         status: 403,
         code: 'not_found',
-        when: 'The key is not bound to a merchant, or it is a test key.',
+        when: 'The key is not bound to a merchant.',
       },
       { status: 404, code: 'not_found', when: 'Your merchant has no reservation with that id.' },
       {
         status: 409,
         code: 'conflict',
-        when: 'The step is not in workflow.next_steps, the reservation changed since you read it, or the customer has not paid yet.',
+        when: 'The step is not in workflow.next_steps, the reservation changed since you read it, the customer has not paid yet, or the booking was cancelled.',
       },
       ...ENGINE_ERRORS,
     ],

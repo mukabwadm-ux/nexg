@@ -17,6 +17,7 @@ vi.mock('@supabase/supabase-js', () => ({ createClient }));
 import { POST as start } from '../app/v1/orders/[id]/start/route';
 import { POST as ready } from '../app/v1/orders/[id]/ready/route';
 import { POST as decline } from '../app/v1/orders/[id]/decline/route';
+import { POST as placeTest } from '../app/v1/test/orders/route';
 
 type Result = { data: unknown; error: unknown };
 type Handler = typeof start;
@@ -38,11 +39,12 @@ function answer(result: Result, key: object = KEY) {
     if (name === 'fn_api_request_spend') {
       return { data: [{ allowed: true, retry_after: 0, remaining: 55 }], error: null };
     }
-    if (name === 'rpc_order_step_api') return result;
+    if (name === 'rpc_order_step_api' || name === 'rpc_order_step_api_test') return result;
+    if (name === 'rpc_order_customer_api_test') return result;
     throw new Error(`unexpected rpc ${name}`);
   });
 }
-const calls = () => rpc.mock.calls.filter(([n]) => n === 'rpc_order_step_api');
+const calls = (name = 'rpc_order_step_api') => rpc.mock.calls.filter(([n]) => n === name);
 const spentAs = () =>
   (rpc.mock.calls.find(([n]) => n === 'fn_api_request_spend')?.[1] as { p_operation?: string })
     ?.p_operation;
@@ -161,12 +163,21 @@ describe('POST /v1/orders/{id}/start and /ready', () => {
     expect((await post(ready, 'ready')).status).toBe(401);
   });
 
-  it('never reaches the database with a test key or an unbound key', async () => {
+  it('takes a test key’s step on its test order, in the sandbox', async () => {
     answer(ok(), { ...KEY, environment: 'test' });
     const test = await post(start, 'start');
-    expect(test.status).toBe(403);
-    expect((await test.json()).error.message).toMatch(/live key/);
+    expect(test.status).toBe(200);
+    expect(calls()).toHaveLength(0);
+    expect(calls('rpc_order_step_api_test')[0]?.[1]).toEqual({
+      p_api_key: 'a-till-key',
+      p_order_id: ORDER_ID,
+      p_step: 'start',
+      p_reason: null,
+      p_note: null,
+    });
+  });
 
+  it('never reaches the database with an unbound key', async () => {
     answer(ok(), { ...KEY, merchant_id: null });
     expect((await post(start, 'start')).status).toBe(403);
     expect(calls()).toHaveLength(0);
@@ -236,5 +247,86 @@ describe('POST /v1/orders/{id}/decline', () => {
     const res = await post(decline, 'decline', JSON.stringify({ reason: 'closing' }));
 
     expect(res.status).toBe(409);
+  });
+});
+
+describe('POST /v1/test/orders', () => {
+  const TEST_KEY = { ...KEY, environment: 'test' };
+  const ITEM = '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a';
+  const PLACED = {
+    order_id: ORDER_ID,
+    reference: 'TEST-261208-K7M2QX',
+    channel: 'nexg',
+    service: 'Sample item',
+    quantity: 2,
+    status: 'requested',
+    stage: 'placed',
+    fulfilment: 'delivery',
+    payment_method: 'mpesa_stk',
+    payment_status: 'paid',
+    currency: 'KES',
+    subtotal_cents: 100000,
+    total_cents: 100000,
+    scheduled_for: null,
+    pickup_label: null,
+    dropoff_label: null,
+    created_at: '2026-12-08T09:00:00.000Z',
+    branch: { branch_id: MERCHANT_ID, name: 'Main' },
+    items: [],
+    rider: null,
+  };
+  const placed = { data: { ok: true, order: PLACED }, error: null };
+  const place = (body?: unknown) =>
+    placeTest(
+      new Request('https://api.test/v1/test/orders', {
+        method: 'POST',
+        headers: { 'x-api-key': 'a-till-key', 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+
+  it('places one with no body, and answers 201 with the order', async () => {
+    answer(placed, TEST_KEY);
+    const res = await place();
+    expect(res.status).toBe(201);
+    expect((await res.json()).data.order).toEqual(PLACED);
+    expect(calls('rpc_order_customer_api_test')[0]?.[1]).toEqual({
+      p_api_key: 'a-till-key',
+      p_order: {},
+    });
+  });
+
+  it('passes the chosen items, fulfilment and payment on as sent', async () => {
+    answer(placed, TEST_KEY);
+    const body = {
+      items: [{ item_id: ITEM, quantity: 3 }],
+      fulfilment: 'pickup',
+      payment_method: 'card',
+      paid: false,
+    };
+    expect((await place(body)).status).toBe(201);
+    expect(calls('rpc_order_customer_api_test')[0]?.[1]).toEqual({
+      p_api_key: 'a-till-key',
+      p_order: body,
+    });
+  });
+
+  it('refuses a live key, an unknown field, and cash paid up front, before the database', async () => {
+    answer(placed);
+    expect((await place()).status).toBe(403);
+    answer(placed, TEST_KEY);
+    expect((await place({ colour: 'red' })).status).toBe(400);
+    expect((await place({ payment_method: 'cash_on_delivery', paid: true })).status).toBe(400);
+    expect(calls('rpc_order_customer_api_test')).toHaveLength(0);
+  });
+
+  it('turns the database’s refusals into the API’s errors', async () => {
+    answer({ data: null, error: { code: '22023', message: 'No branch is yours.' } }, TEST_KEY);
+    expect((await place({ branch_id: ITEM })).status).toBe(400);
+    answer(
+      { data: null, error: { code: 'P0005', message: 'This merchant has 500 test orders.' } },
+      TEST_KEY,
+    );
+    expect((await place()).status).toBe(409);
   });
 });

@@ -66,7 +66,7 @@ Every method returns the `data` of the answer, typed as the [reference](https://
 | `reservations` | `list`, `listAll`, `get`, `create`, `checkIn`, `accept`, `decline`, `step`, `reschedule`, `start`, `complete`, `cancel`, `setDriver`, `shareDriverLocation` |
 | `offerings`    | `list`, `create`, `update`, `saveDeparture`                                                                                                                 |
 | `resources`    | `list`, `create`, `close`, `reopen`                                                                                                                         |
-| `sandbox`      | `moveOrder`, `assignRider`, `createReservation`, `moveReservation` (test keys only)                                                                         |
+| `sandbox`      | `placeOrder`, `moveOrder`, `assignRider`, `createReservation`, `moveReservation`, `payReservation` (test keys only)                                         |
 | —              | `request(method, path, options)` for anything not named above                                                                                               |
 
 ## Errors and retries

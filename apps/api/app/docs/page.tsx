@@ -213,10 +213,6 @@ export default function IntroductionPage() {
       </P>
       <List>
         <li>
-          Practising order steps, priced acceptance and workflow steps in the sandbox. Test keys
-          practise reservations, catalogue changes and booking NexG services today.
-        </li>
-        <li>
           For chains: a key per branch, listing orders by branch, and product codes on items that
           have no versions.
         </li>

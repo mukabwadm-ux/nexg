@@ -40,6 +40,7 @@ export default function EnvironmentsPage() {
         { id: 'today', label: 'Sandbox and live today' },
         { id: 'test-keys', label: 'Test keys' },
         { id: 'moving-test-bookings', label: 'Moving a test booking' },
+        { id: 'practising-steps', label: 'Practising your own steps' },
         { id: 'sandbox-to-live', label: 'From sandbox to live' },
         { id: 'keys', label: 'Keys and environments' },
       ]}
@@ -119,7 +120,11 @@ export default function EnvironmentsPage() {
             'A sandbox booking with a TEST- reference. Nothing is dispatched, charged or sent to anyone.',
             'A real order, charged to your merchant’s account.',
           ],
-          [<C key="e">GET /v1/orders</C>, 'Your test bookings only.', 'Your real orders only.'],
+          [
+            <C key="e">GET /v1/orders</C>,
+            'Your test bookings and test customer orders only.',
+            'Your real orders only.',
+          ],
           [
             'Reservations',
             'Test reservations you make with POST /v1/test/reservations: accept, decline, move, start, complete, cancel, check in, the driver and their position, under the real rules.',
@@ -131,8 +136,13 @@ export default function EnvironmentsPage() {
             'Saved, live for the next order or booking.',
           ],
           [
-            'Order steps, prices and workflow steps',
-            'Not in the sandbox yet: start, ready and decline, final_price_cents, and workflow steps are refused.',
+            'Order steps',
+            'Start, ready and decline on test customer orders you place with POST /v1/test/orders, under the real rules.',
+            'Real, once NexG has confirmed your connection.',
+          ],
+          [
+            'Quote prices and workflow steps',
+            'final_price_cents on a test quote, and the steps of a test workflow booking (POST /v1/test/reservations with a workflow offering_model), under the same rules. Pay either with POST /v1/test/reservations/{id}/pay.',
             'Real, once NexG has confirmed your connection.',
           ],
           [
@@ -204,6 +214,36 @@ export default function EnvironmentsPage() {
         language="curl"
         title="Confirm a test booking"
       />
+
+      <H2 id="practising-steps">Practising your own steps</H2>
+      <P>
+        Your system can also take, on test orders and bookings, the steps it will take on real
+        ones, under the same rules and with the same answers:
+      </P>
+      <List>
+        <li>
+          <Strong>Orders:</Strong>{' '}
+          <A href="/docs/reference/create-test-order">POST /v1/test/orders</A> places a customer
+          order from your own catalogue; start, ready and decline it with your test key.
+        </li>
+        <li>
+          <Strong>Quotes:</Strong> make a test reservation with <C>price_required: true</C> and
+          accept it with <C>final_price_cents</C>.
+        </li>
+        <li>
+          <Strong>Workflows:</Strong> make a test reservation with a workflow{' '}
+          <C>offering_model</C> (a tour, laundry, made to order, a membership, freight or a service
+          job) and take its steps. See{' '}
+          <A href="/docs/guides/specialist#practise">Specialist workflows</A>.
+        </li>
+        <li>
+          <Strong>Payment:</Strong>{' '}
+          <A href="/docs/reference/pay-test-reservation">
+            POST /v1/test/reservations/{'{id}'}/pay
+          </A>{' '}
+          pays a test reservation as the customer would.
+        </li>
+      </List>
 
       <H2 id="sandbox-to-live">From sandbox to live</H2>
       <P>

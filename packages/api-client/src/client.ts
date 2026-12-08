@@ -15,6 +15,7 @@ import type {
   ReservationStep,
   ResourceCreate,
   TestReservationRequest,
+  TestCustomerOrderRequest,
   BookingReceipt,
   BookingRequest,
   BookingStatus,
@@ -544,8 +545,17 @@ export class NexgClient {
       ),
   };
 
-  /** Moving test bookings, with a test key. Nothing is dispatched or charged. */
+  /** Practising with a test key: test orders and reservations. Nothing is dispatched or charged. */
   readonly sandbox = {
+    /**
+     * POST /v1/test/orders: a test customer order from your own catalogue, so
+     * orders.start, ready and decline can be practised. Every field is optional.
+     */
+    placeOrder: (order: TestCustomerOrderRequest = {}) =>
+      this.call<{ order: ApiOrder }>('POST', '/v1/test/orders', {
+        body: order,
+        retry: 'rate_limit_only',
+      }),
     /** POST /v1/test/orders/{id}/status: move a test booking to a status or a stage. */
     moveOrder: (id: string, move: { status: TestStatus } | { stage: TestStage }) =>
       this.call<{ order: ApiOrder; previous_status: BookingStatus; previous_stage?: string }>(
@@ -575,6 +585,13 @@ export class NexgClient {
         'POST',
         `/v1/test/reservations/${encodeURIComponent(id)}/status`,
         { body: { status }, retry: 'rate_limit_only' },
+      ),
+    /** POST /v1/test/reservations/{id}/pay: the customer pays the total. Paying again changes nothing. */
+    payReservation: (id: string) =>
+      this.call<{ reservation: ApiReservation; changed: boolean }>(
+        'POST',
+        `/v1/test/reservations/${encodeURIComponent(id)}/pay`,
+        { retry: 'safe' },
       ),
   };
 

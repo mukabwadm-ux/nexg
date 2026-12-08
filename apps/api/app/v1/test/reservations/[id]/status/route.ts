@@ -4,10 +4,11 @@
  * Moves a test reservation to a later status with a test key: confirmed (as
  * if the customer had paid), in_progress, completed, or cancelled before it
  * is completed. Sends reservation.status_changed to the merchant's test
- * endpoints.
+ * endpoints. A workflow booking moves by its own steps instead.
  */
 import { jsonError, withErrorEnvelope } from '@/lib/http';
 import {
+  OWN_STEPS,
   SANDBOX,
   answer,
   authorize,
@@ -15,6 +16,7 @@ import {
   sandbox,
   sandboxRefusal,
   sandboxReservation,
+  testWorkflow,
 } from '@/lib/reservation-routes';
 import { TestReservationMove } from '@nexg/contracts/api';
 
@@ -43,6 +45,10 @@ export const POST = withErrorEnvelope(
     if (!UUID.test(params.id)) return jsonError('not_found', 'Reservation not found');
     const body = await jsonBody(request, TestReservationMove);
     if (body instanceof Response) return body;
+    // A workflow booking moves only by its own steps, so its state stays true.
+    const row = await testWorkflow(credential, params.id);
+    if (row instanceof Response) return row;
+    if (row.workflow_state) return jsonError('invalid_request', OWN_STEPS);
 
     const { data, error } = await sandbox().rpc(SANDBOX.move, {
       p_api_key: credential.rawKey,

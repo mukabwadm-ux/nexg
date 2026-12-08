@@ -65,11 +65,14 @@ export const SANDBOX_MOVE_FUNCTION = 'rpc_order_status_api_test';
 export const SANDBOX_STAGE_FUNCTION = 'rpc_order_stage_api_test';
 /** Gives a test ride or courier a test rider. */
 export const SANDBOX_RIDER_FUNCTION = 'rpc_order_rider_api_test';
+/** Places a test customer order, as if a customer ordered on NexG (20270392000100). */
+export const SANDBOX_CUSTOMER_ORDER_FUNCTION = 'rpc_order_customer_api_test';
 
 type SandboxFunction =
   | typeof SANDBOX_MOVE_FUNCTION
   | typeof SANDBOX_STAGE_FUNCTION
-  | typeof SANDBOX_RIDER_FUNCTION;
+  | typeof SANDBOX_RIDER_FUNCTION
+  | typeof SANDBOX_CUSTOMER_ORDER_FUNCTION;
 
 /**
  * The client that moves a test booking, for POST /v1/test/orders/{id}/status.
@@ -113,12 +116,14 @@ export function orderReader() {
  * the key.
  */
 export const ORDER_STEP_FUNCTION = 'rpc_order_step_api';
+/** The same steps on a test customer order (POST /v1/test/orders), under the same rules. */
+export const TEST_ORDER_STEP_FUNCTION = 'rpc_order_step_api_test';
 
 /**
- * The client that takes an order step. Service role: the function is granted
- * to service_role only. It resolves the key, checks merchant_write, refuses a
- * test key, decides the merchant and applies the portal's rules; this client
- * decides nothing. Server only.
+ * The client that takes an order step. Service role: the functions are
+ * granted to service_role only. Each resolves the key, checks merchant_write,
+ * refuses a key of the other environment, decides the merchant and applies
+ * the portal's rules; this client decides nothing. Server only.
  */
 export function orderStepper() {
   return createClient<Database>(
@@ -126,6 +131,9 @@ export function orderStepper() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: noStoreFetch } },
   ) as unknown as {
-    rpc: (name: typeof ORDER_STEP_FUNCTION, args: Record<string, unknown>) => RpcResult;
+    rpc: (
+      name: typeof ORDER_STEP_FUNCTION | typeof TEST_ORDER_STEP_FUNCTION,
+      args: Record<string, unknown>,
+    ) => RpcResult;
   };
 }

@@ -9,13 +9,17 @@
  * step twice answers 200 with changed false, so a retry is safe and no
  * Idempotency-Key is needed. order events (booking.status_changed and
  * booking.stage_changed) go to the merchant's endpoints as for any change.
+ *
+ * A test key takes the same steps on its test customer orders
+ * (rpc_order_step_api_test, 20270392000100), with the same rules and answers;
+ * its events go to the test endpoints.
  */
 import { NextResponse } from 'next/server';
 
 import { authenticate, enforceRateLimit, requireScope, API_SCOPES, ApiAuthError } from './auth';
 import { privateHeaders } from './cache';
 import { jsonError } from './http';
-import { ORDER_STEP_FUNCTION, orderStepper } from './orders';
+import { ORDER_STEP_FUNCTION, TEST_ORDER_STEP_FUNCTION, orderStepper } from './orders';
 import { OrderDecline, Uuid } from '@nexg/contracts/api';
 
 /** The database's refusal hints that mean "not now": the order is somewhere else. */
@@ -42,13 +46,6 @@ export async function orderStep(
     return jsonError('not_found', 'This key is not bound to a merchant, so it has no orders.', {
       status: 403,
     });
-  }
-  if (credential.environment === 'test') {
-    return jsonError(
-      'not_found',
-      'Test keys have no customer orders yet. Start, ready and decline work with a live key.',
-      { status: 403 },
-    );
   }
   if (!Uuid.safeParse(id).success) {
     return jsonError('invalid_request', 'Invalid order ID', {
@@ -99,7 +96,9 @@ export async function orderStep(
     return jsonError('invalid_request', `${step} takes no body: send nothing, or {}.`);
   }
 
-  const { data, error } = await orderStepper().rpc(ORDER_STEP_FUNCTION, {
+  // A test key steps its test customer orders (POST /v1/test/orders), under the same rules.
+  const fn = credential.environment === 'test' ? TEST_ORDER_STEP_FUNCTION : ORDER_STEP_FUNCTION;
+  const { data, error } = await orderStepper().rpc(fn, {
     p_api_key: credential.rawKey,
     p_order_id: id,
     p_step: step,

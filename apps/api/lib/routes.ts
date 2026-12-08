@@ -48,10 +48,12 @@ export const V1_ROUTES: readonly V1Route[] = [
   { path: '/v1/resources/{id}/closures', methods: ['POST'] },
   { path: '/v1/resources/{id}/closures/{closure_id}', methods: ['DELETE'] },
   { path: '/v1/services', methods: ['GET'] },
+  { path: '/v1/test/orders', methods: ['POST'] },
   { path: '/v1/test/orders/{id}/rider', methods: ['POST'] },
   { path: '/v1/test/orders/{id}/status', methods: ['POST'] },
   { path: '/v1/test/reservations', methods: ['POST'] },
   { path: '/v1/test/reservations/{id}/status', methods: ['POST'] },
+  { path: '/v1/test/reservations/{id}/pay', methods: ['POST'] },
   { path: '/v1/zones', methods: ['GET'] },
 ];
 

@@ -39,6 +39,7 @@ import {
   ReservationStart,
   ResourceCreate,
   TestReservationMove,
+  TestCustomerOrderRequest,
   TestReservationRequest,
   CatalogueItem,
   DeliveryCheck,
@@ -323,6 +324,11 @@ describe('the documented shapes match @nexg/contracts/api', () => {
       TestReservationMove.parse(endpoint('move-test-reservation').example.body),
     ).not.toThrow();
     expect(() =>
+      envelope(z.object({ reservation: ApiReservation, changed: z.boolean() }).strict()).parse(
+        endpoint('pay-test-reservation').responseExample,
+      ),
+    ).not.toThrow();
+    expect(() =>
       envelope(
         z.object({ reservation: ApiReservation, previous_status: z.string() }).strict(),
       ).parse(endpoint('move-test-reservation').responseExample),
@@ -341,6 +347,14 @@ describe('the documented shapes match @nexg/contracts/api', () => {
       step({ rider_search: z.boolean() }).parse(endpoint('ready-order').responseExample),
     ).not.toThrow();
     expect(() => OrderDecline.parse(endpoint('decline-order').example.body)).not.toThrow();
+    expect(() =>
+      TestCustomerOrderRequest.parse(endpoint('create-test-order').example.body),
+    ).not.toThrow();
+    expect(() =>
+      envelope(z.object({ order: ApiOrder }).strict()).parse(
+        endpoint('create-test-order').responseExample,
+      ),
+    ).not.toThrow();
     expect(() =>
       step({ refund_cents: z.number().int() }).parse(endpoint('decline-order').responseExample),
     ).not.toThrow();

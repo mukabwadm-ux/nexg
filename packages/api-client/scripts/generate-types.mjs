@@ -38,6 +38,7 @@ const TYPES = {
   ReservationStep: 'C.ReservationStep',
   ResourceCreate: 'C.ResourceCreate',
   TestReservationRequest: 'C.TestReservationRequest',
+  TestCustomerOrderRequest: 'C.TestCustomerOrderRequest',
   ApiService: 'C.ApiService',
   BookingReceipt: 'C.BookingReceipt',
   BookingRequest: 'z.input<typeof C.ServiceBooking>',

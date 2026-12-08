@@ -54,6 +54,7 @@ export type {
   OrderDecline,
   ResourceCreate,
   TestReservationRequest,
+  TestCustomerOrderRequest,
   BookingRequest,
   BookingStatus,
   CatalogueItem,
