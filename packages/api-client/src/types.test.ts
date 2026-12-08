@@ -34,6 +34,7 @@ it('matches the schemas the API uses', () => {
   expectTypeOf<T.ReservationStep>().toEqualTypeOf<C.ReservationStep>();
   expectTypeOf<T.ResourceCreate>().toEqualTypeOf<C.ResourceCreate>();
   expectTypeOf<T.TestReservationRequest>().toEqualTypeOf<C.TestReservationRequest>();
+  expectTypeOf<T.TestCustomerOrderRequest>().toEqualTypeOf<C.TestCustomerOrderRequest>();
   expectTypeOf<T.ApiService>().toEqualTypeOf<C.ApiService>();
   expectTypeOf<T.BookingReceipt>().toEqualTypeOf<C.BookingReceipt>();
   expectTypeOf<T.BookingRequest>().toEqualTypeOf<z.input<typeof C.ServiceBooking>>();

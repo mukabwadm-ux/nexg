@@ -320,6 +320,8 @@ const ACCEPTANCE_STEPS = new Set([
   'ApproveProcessingPrice',
   'AcceptFixedScopeServiceJob',
   'ApproveServiceJob',
+  // The customer agrees the diagnostic scope before the work is opened up.
+  'StartDiagnosis',
 ]);
 /** Steps that commit the business's resources and suppliers. */
 const COMMITMENT_STEPS = new Set([
@@ -333,7 +335,12 @@ const COMMITMENT_STEPS = new Set([
 ]);
 const QUOTE_STEPS = new Set(['IssueSpecialistQuote', 'IssueServiceQuote']);
 /** Steps that need no note of what happened (as in the merchant console). */
-const NO_NOTE_STEPS = new Set([...ACCEPTANCE_STEPS, ...COMMITMENT_STEPS, 'ExpireMembership']);
+// A diagnosis starts on the customer's agreement and still records what was found.
+const NO_NOTE_STEPS = new Set(
+  [...ACCEPTANCE_STEPS, ...COMMITMENT_STEPS, 'ExpireMembership'].filter(
+    (step) => step !== 'StartDiagnosis',
+  ),
+);
 
 function stepWindow(value: unknown, name: string) {
   const w = value && typeof value === 'object' ? (value as Doc) : null;

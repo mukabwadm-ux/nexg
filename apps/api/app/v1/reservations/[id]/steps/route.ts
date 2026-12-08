@@ -6,8 +6,9 @@
  * one of the reservation's workflow.next_steps; the engine turns it into the
  * merchant console's command and its workflow rules decide
  * (apps/booking-engine/src/api-platform.ts, platformStep). Needs
- * expected_version and an Idempotency-Key. Test reservations have no
- * workflow, so a test key is refused.
+ * expected_version and an Idempotency-Key. A test key steps a test workflow
+ * booking (POST /v1/test/reservations with a workflow offering_model) under
+ * the same shared rules (lib/sandbox-workflow.ts).
  */
 import { withErrorEnvelope } from '@/lib/http';
 import { reservationAction } from '@/lib/reservation-routes';

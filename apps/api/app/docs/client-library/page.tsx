@@ -166,7 +166,10 @@ export default function ClientLibraryPage() {
         <A href="/docs/environments">sandbox</A>: bookings are sandbox bookings, catalogue changes
         are answered and not saved, and <C>nexg.sandbox.moveOrder</C> and{' '}
         <C>nexg.sandbox.assignRider</C> move a test booking on, sending its events to your test
-        endpoints.
+        endpoints. <C>nexg.sandbox.placeOrder</C> places a test customer order to practise{' '}
+        <C>orders.start</C>, <C>ready</C> and <C>decline</C>, and{' '}
+        <C>nexg.sandbox.payReservation</C> pays a test quote or workflow booking as the customer
+        would.
       </P>
       <Callout tone="note" title="Prefer another language?">
         <p>

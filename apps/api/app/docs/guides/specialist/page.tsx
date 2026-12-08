@@ -1,7 +1,7 @@
 import { CodeBlock } from '@/components/docs/code';
 import { DocPage } from '@/components/docs/doc-page';
 import { CallList, KindIntro } from '@/components/docs/guide-parts';
-import { A, C, Callout, H2, H3, List, P, Strong, Table } from '@/components/docs/prose';
+import { A, C, H2, H3, List, P, Strong, Table } from '@/components/docs/prose';
 import { pageMetadata } from '@/lib/reference/navigation';
 
 export const metadata = pageMetadata('/docs/guides/specialist');
@@ -28,6 +28,22 @@ if (reservation.workflow?.next_steps.includes('IssueSpecialistQuote')) {
     note: 'Weighed 6 kg at KES 200 a kg.',
   });
 }`;
+
+const PRACTICE = `// With a test key (nexg_test_…).
+const nexg = new NexgClient({ apiKey: process.env.NEXG_TEST_KEY });
+
+// A sample laundry booking, with the same steps a real one has.
+let { reservation } = await nexg.sandbox.createReservation({
+  offering_model: 'LINKED_WINDOWS',
+});
+console.log(reservation.workflow?.next_steps);
+// ['AcceptLinkedScope', 'ConfirmCollectionLeg', ...]
+
+({ reservation } = await nexg.reservations.step(
+  reservation.id,
+  reservation.version,
+  'ConfirmCollectionLeg',
+));`;
 
 const c = (names: string[]) => (
   <span className="flex flex-wrap gap-1">
@@ -228,17 +244,47 @@ export default function SpecialistGuidePage() {
       ])}
 
       <H2 id="practise">Practising</H2>
-      <Callout tone="soon" title="Not in the sandbox yet">
-        <p>
-          Test reservations have no workflow, so a test key cannot take steps. Until then, read your
-          real bookings with a live key that only reads: each shows its <C>workflow.next_steps</C>,
-          which is all your system needs to choose a step. Take your first steps with your team
-          watching in the portal, after NexG confirms.
-        </p>
-      </Callout>
+      <P>
+        Make a test booking of your kind with a test key: <C>POST /v1/test/reservations</C> with{' '}
+        <C>offering_model</C> set to <C>TOUR</C>, <C>LINKED_WINDOWS</C> (laundry),{' '}
+        <C>PRODUCTION_DUE</C> (made to order), <C>ENTITLEMENT</C> (a membership), <C>FREIGHT</C>{' '}
+        or <C>SERVICE_JOB</C>. It comes with its <C>workflow</C>, and its steps run under the same
+        workflow rules as a real booking, through the same{' '}
+        <C>POST /v1/reservations/{'{id}'}/steps</C>: a step your system gets wrong is refused with
+        the same message it would get live.
+      </P>
+      <CodeBlock
+        className="mt-6"
+        code={PRACTICE}
+        language="javascript"
+        title="Practising a laundry booking"
+      />
+      <List>
+        <li>
+          Laundry, freight and service jobs start without a price: their quote step sets it. Tours,
+          made to order and memberships take <C>total_cents</C>, or a sample price.
+        </li>
+        <li>
+          When a step waits for the customer to pay, pay with{' '}
+          <C>POST /v1/test/reservations/{'{id}'}/pay</C>, then take the step again.
+        </li>
+        <li>
+          The sandbox does not hold your real staff, vehicles or times, so a step never fails for
+          lack of them there. Read one real booking of your own with a live key that only reads
+          before you go live.
+        </li>
+      </List>
 
       <H2 id="calls">The calls you use</H2>
-      <CallList slugs={['list-reservations', 'get-reservation', 'reservation-step']} />
+      <CallList
+        slugs={[
+          'list-reservations',
+          'get-reservation',
+          'reservation-step',
+          'create-test-reservation',
+          'pay-test-reservation',
+        ]}
+      />
     </DocPage>
   );
 }

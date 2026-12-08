@@ -27,6 +27,9 @@ import { PATCH as updateOffering } from '../app/v1/offerings/[id]/route';
 import { DELETE as reopen } from '../app/v1/resources/[id]/closures/[closure_id]/route';
 import { POST as createTest } from '../app/v1/test/reservations/route';
 import { POST as moveTest } from '../app/v1/test/reservations/[id]/status/route';
+import { POST as payTest } from '../app/v1/test/reservations/[id]/pay/route';
+import { POST as start } from '../app/v1/reservations/[id]/start/route';
+import { planTestWorkflow, workflowView } from '../lib/sandbox-workflow';
 
 const SECRET = 'bridge-secret-for-tests-0123456789abcdef';
 const ENGINE = 'https://booking.test';
@@ -480,19 +483,12 @@ describe('quotes and workflow steps (7 Dec 2026)', () => {
     expect((await res.json()).error.code).toBe('conflict');
   });
 
-  it('refuses steps and quote prices with a test key, without the sandbox or the engine', async () => {
-    const sandbox = vi.fn();
-    keys({ ...KEY, environment: 'test' }, sandbox);
+  it('passes a test quote’s price to the sandbox, which checks it as the engine does', async () => {
     const ID_TEST = '5b9e1c2d-3f4a-4b6c-8d7e-9f0a1b2c3d4e';
-    const step = await steps(
-      send('POST', `/v1/reservations/${ID_TEST}/steps`, {
-        expected_version: 1,
-        step: 'StartTour',
-        note: 'Off.',
-      }),
-      { params: { id: ID_TEST } },
-    );
-    expect(step.status).toBe(403);
+    keys({ ...KEY, environment: 'test' }, () => ({
+      data: { ok: true, reservation: { ...RESERVATION, id: ID_TEST, driver: null } },
+      error: null,
+    }));
     const priced = await accept(
       send('POST', `/v1/reservations/${ID_TEST}/accept`, {
         expected_version: 1,
@@ -500,9 +496,178 @@ describe('quotes and workflow steps (7 Dec 2026)', () => {
       }),
       { params: { id: ID_TEST } },
     );
-    expect(priced.status).toBe(400);
-    expect(sandbox).not.toHaveBeenCalled();
+    expect(priced.status).toBe(200);
+    expect(rpc.mock.calls.find(([name]) => name === 'rpc_reservation_act_api_test')?.[1]).toEqual({
+      p_api_key: 'a-changing-key',
+      p_id: ID_TEST,
+      p_action: 'accept',
+      p_input: { expected_version: 1, final_price_cents: 100 },
+    });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('workflow steps with a test key (8 Dec 2026)', () => {
+  const ID_TEST = '5b9e1c2d-3f4a-4b6c-8d7e-9f0a1b2c3d4e';
+  const planned = planTestWorkflow('TOUR', Date.now());
+  const stored = (extra: object = {}) => ({
+    data: {
+      ok: true,
+      version: 4,
+      status: 'requested',
+      total_cents: planned.total_cents,
+      paid_cents: 0,
+      payment_state: 'awaiting_payment',
+      workflow_state: planned.state,
+      ...extra,
+    },
+    error: null,
+  });
+  const TOUR = {
+    ...RESERVATION,
+    id: ID_TEST,
+    kind: 'request',
+    status: 'requested',
+    driver: null,
+    offering: { id: null, name: 'Test tour', model: 'TOUR' },
+    workflow: planned.view,
+  };
+
+  it('takes the step with the shared rules and saves it under the version read', async () => {
+    keys({ ...KEY, environment: 'test' }, (name) =>
+      name === 'rpc_reservation_workflow_read_api_test'
+        ? stored()
+        : { data: { ok: true, step: 'AcceptTourScope', reservation: TOUR }, error: null },
+    );
+    const res = await steps(
+      send('POST', `/v1/reservations/${ID_TEST}/steps`, {
+        expected_version: 4,
+        step: 'AcceptTourScope',
+        customer_agreed: true,
+      }),
+      { params: { id: ID_TEST } },
+    );
+    expect(res.status).toBe(200);
+    const saved = rpc.mock.calls.find(
+      ([name]) => name === 'rpc_reservation_workflow_api_test',
+    )?.[1] as {
+      p_expected_version: number;
+      p_step: string;
+      p_state: { state: string };
+      p_view: ReturnType<typeof workflowView>;
+      p_status: string;
+    };
+    expect(saved.p_expected_version).toBe(4);
+    expect(saved.p_step).toBe('AcceptTourScope');
+    expect(saved.p_state.state).toBe('APPROVED');
+    expect(saved.p_view).toEqual(workflowView(saved.p_state as never));
+    expect(saved.p_status).toBe('confirmed');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a step that is not next, or one without its fields, and saves nothing', async () => {
+    keys({ ...KEY, environment: 'test' }, (name) =>
+      name === 'rpc_reservation_workflow_read_api_test' ? stored() : { data: null, error: null },
+    );
+    const early = await steps(
+      send('POST', `/v1/reservations/${ID_TEST}/steps`, {
+        expected_version: 4,
+        step: 'CompleteTour',
+        note: 'Back.',
+      }),
+      { params: { id: ID_TEST } },
+    );
+    expect(early.status).toBe(409);
+    expect((await early.json()).error.message).toMatch(/not possible now\. Next: /);
+
+    const unagreed = await steps(
+      send('POST', `/v1/reservations/${ID_TEST}/steps`, {
+        expected_version: 4,
+        step: 'AcceptTourScope',
+      }),
+      { params: { id: ID_TEST } },
+    );
+    expect(unagreed.status).toBe(400);
+    expect((await unagreed.json()).error.message).toMatch(/customer_agreed/);
+
+    const stale = await steps(
+      send('POST', `/v1/reservations/${ID_TEST}/steps`, {
+        expected_version: 3,
+        step: 'AcceptTourScope',
+        customer_agreed: true,
+      }),
+      { params: { id: ID_TEST } },
+    );
+    expect(stale.status).toBe(409);
+    expect(rpc.mock.calls.some(([name]) => name === 'rpc_reservation_workflow_api_test')).toBe(
+      false,
+    );
+  });
+
+  it('refuses steps on a booking without a workflow, or a cancelled one', async () => {
+    keys({ ...KEY, environment: 'test' }, () => stored({ workflow_state: null }));
+    const none = await steps(
+      send('POST', `/v1/reservations/${ID_TEST}/steps`, {
+        expected_version: 4,
+        step: 'AcceptTourScope',
+        customer_agreed: true,
+      }),
+      { params: { id: ID_TEST } },
+    );
+    expect(none.status).toBe(400);
+
+    keys({ ...KEY, environment: 'test' }, () => stored({ status: 'cancelled' }));
+    const over = await steps(
+      send('POST', `/v1/reservations/${ID_TEST}/steps`, {
+        expected_version: 4,
+        step: 'AcceptTourScope',
+        customer_agreed: true,
+      }),
+      { params: { id: ID_TEST } },
+    );
+    expect(over.status).toBe(409);
+  });
+
+  it('sends start, complete, reschedule and a status move on a workflow booking to its steps', async () => {
+    keys({ ...KEY, environment: 'test' }, () => stored());
+    const started = await start(
+      send('POST', `/v1/reservations/${ID_TEST}/start`, { expected_version: 4 }),
+      { params: { id: ID_TEST } },
+    );
+    expect(started.status).toBe(400);
+    expect((await started.json()).error.message).toMatch(/workflow\.next_steps/);
+    const moved = await moveTest(
+      send('POST', `/v1/test/reservations/${ID_TEST}/status`, { status: 'confirmed' }),
+      { params: { id: ID_TEST } },
+    );
+    expect(moved.status).toBe(400);
+    expect(
+      rpc.mock.calls.some(([name]) =>
+        ['rpc_reservation_step_api_test', 'rpc_reservation_move_api_test'].includes(name),
+      ),
+    ).toBe(false);
+  });
+
+  it('pays a test reservation, and only with a test key', async () => {
+    keys({ ...KEY, environment: 'test' }, () => ({
+      data: { ok: true, changed: true, reservation: { ...TOUR, payment_state: 'paid' } },
+      error: null,
+    }));
+    const paid = await payTest(send('POST', `/v1/test/reservations/${ID_TEST}/pay`), {
+      params: { id: ID_TEST },
+    });
+    expect(paid.status).toBe(200);
+    expect((await paid.json()).data).toMatchObject({ changed: true });
+    expect(rpc.mock.calls.find(([name]) => name === 'rpc_reservation_pay_api_test')?.[1]).toEqual({
+      p_api_key: 'a-changing-key',
+      p_id: ID_TEST,
+    });
+
+    keys();
+    const live = await payTest(send('POST', `/v1/test/reservations/${ID_TEST}/pay`), {
+      params: { id: ID_TEST },
+    });
+    expect(live.status).toBe(403);
   });
 });
 
@@ -751,7 +916,34 @@ describe('test reservations', () => {
           flight_number: null,
         },
       },
+      p_workflow: null,
     });
+  });
+
+  it('plans a workflow kind with the shared rules, and refuses a priced quote of one', async () => {
+    keys({ ...KEY, environment: 'test' }, () => ({
+      data: { ok: true, reservation: TEST },
+      error: null,
+    }));
+    const res = await createTest(send('POST', '/v1/test/reservations', { offering_model: 'TOUR' }));
+    expect(res.status).toBe(201);
+    const call = rpc.mock.calls.find(([name]) => name === 'rpc_reservation_create_api_test');
+    const planned = (
+      call?.[1] as {
+        p_workflow: { state: { model: string }; view: { state: string; next_steps: string[] } };
+      }
+    ).p_workflow;
+    expect(planned.state.model).toBe('TOUR');
+    expect(planned.view.state).toBe('ITINERARY_REVIEW');
+    expect(planned.view.next_steps).toContain('AcceptTourScope');
+
+    rpc.mockClear();
+    keys({ ...KEY, environment: 'test' }, () => ({ data: null, error: null }));
+    const quote = await createTest(
+      send('POST', '/v1/test/reservations', { offering_model: 'FREIGHT', price_required: true }),
+    );
+    expect(quote.status).toBe(400);
+    expect(rpc.mock.calls.some(([name]) => name === 'rpc_reservation_create_api_test')).toBe(false);
   });
 
   it('refuses a live key', async () => {
@@ -759,15 +951,24 @@ describe('test reservations', () => {
     expect(res.status).toBe(403);
   });
 
+  const noWorkflow = {
+    data: { ok: true, version: 1, status: 'requested', workflow_state: null },
+    error: null,
+  };
+
   it('moves one forward and refuses moving it back', async () => {
-    keys({ ...KEY, environment: 'test' }, () => ({
-      data: {
-        ok: true,
-        reservation: { ...TEST, status: 'confirmed' },
-        previous_status: 'requested',
-      },
-      error: null,
-    }));
+    keys({ ...KEY, environment: 'test' }, (name) =>
+      name === 'rpc_reservation_workflow_read_api_test'
+        ? noWorkflow
+        : {
+            data: {
+              ok: true,
+              reservation: { ...TEST, status: 'confirmed' },
+              previous_status: 'requested',
+            },
+            error: null,
+          },
+    );
     const moved = await moveTest(
       send('POST', `/v1/test/reservations/${TEST.id}/status`, { status: 'confirmed' }),
       { params: { id: TEST.id } },
@@ -775,10 +976,14 @@ describe('test reservations', () => {
     expect(moved.status).toBe(200);
     expect((await moved.json()).data.previous_status).toBe('requested');
 
-    keys({ ...KEY, environment: 'test' }, () => ({
-      data: null,
-      error: { message: 'A test reservation moves forward only.', code: 'P0005' },
-    }));
+    keys({ ...KEY, environment: 'test' }, (name) =>
+      name === 'rpc_reservation_workflow_read_api_test'
+        ? noWorkflow
+        : {
+            data: null,
+            error: { message: 'A test reservation moves forward only.', code: 'P0005' },
+          },
+    );
     const back = await moveTest(
       send('POST', `/v1/test/reservations/${TEST.id}/status`, { status: 'confirmed' }),
       { params: { id: TEST.id } },

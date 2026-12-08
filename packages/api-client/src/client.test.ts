@@ -330,3 +330,37 @@ describe('cancelling a booking', () => {
     expect(calls).toHaveLength(2);
   });
 });
+
+describe('practising with a test key', () => {
+  it('places a test customer order, and does not place a second after a server error', async () => {
+    const { fetch, calls } = fakeFetch(
+      json(201, { ok: true, data: { order: { order_id: 'o1' } }, meta: { api_version: 'v1' } }),
+      apiError(503, 'internal_error', 'Busy.'),
+    );
+    const nexg = new NexgClient({ apiKey: 'nexg_test_k', fetch });
+    expect(await nexg.sandbox.placeOrder({ fulfilment: 'pickup' })).toEqual({
+      order: { order_id: 'o1' },
+    });
+    expect(calls[0]).toMatchObject({
+      url: 'https://api.nexgapp.com/v1/test/orders',
+      method: 'POST',
+    });
+    expect(JSON.parse(calls[0]?.body ?? '')).toEqual({ fulfilment: 'pickup' });
+
+    await expect(nexg.sandbox.placeOrder()).rejects.toMatchObject({ status: 503 });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('pays a test reservation, retried after a server error because paying twice answers the same', async () => {
+    const { fetch, calls } = fakeFetch(
+      apiError(503, 'internal_error', 'Busy.'),
+      ok({ reservation: { id: 'r/1' }, changed: true }),
+    );
+    const paid = await new NexgClient({ apiKey: 'nexg_test_k', fetch }).sandbox.payReservation(
+      'r/1',
+    );
+    expect(paid.changed).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.url).toBe('https://api.nexgapp.com/v1/test/reservations/r%2F1/pay');
+  });
+});

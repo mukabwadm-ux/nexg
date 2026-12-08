@@ -1,7 +1,7 @@
 import { CodeBlock } from '@/components/docs/code';
 import { DocPage } from '@/components/docs/doc-page';
 import { CallList, KindIntro } from '@/components/docs/guide-parts';
-import { A, C, Callout, H2, List, P, Step, Steps, Strong } from '@/components/docs/prose';
+import { A, C, H2, List, P, Step, Steps, Strong } from '@/components/docs/prose';
 import { pageMetadata } from '@/lib/reference/navigation';
 
 export const metadata = pageMetadata('/docs/guides/quotes');
@@ -120,13 +120,13 @@ export default function QuotesGuidePage() {
         set the driver, share where they are, start, complete and cancel it under the same rules as
         a real one, and watch the events reach your test endpoint.
       </P>
-      <Callout tone="soon" title="Not in the sandbox yet">
-        <p>
-          Accepting a test request with a price: a test key is refused <C>final_price_cents</C>.
-          Read a real request with a live key that only reads to check your pricing, and price your
-          first one with your team watching in the portal, after NexG confirms.
-        </p>
-      </Callout>
+      <P>
+        To practise pricing, make a test quote with <C>price_required: true</C> (and a{' '}
+        <C>price_guide</C> if you show one). Accept it with <C>final_price_cents</C>, as you will
+        a real one: it is then confirmed and waits for payment.{' '}
+        <C>POST /v1/test/reservations/{'{id}'}/pay</C> pays it as the customer would, so you can
+        follow it through to the trip.
+      </P>
 
       <H2 id="calls">The calls you use</H2>
       <CallList
@@ -142,6 +142,7 @@ export default function QuotesGuidePage() {
           'cancel-reservation',
           'create-test-reservation',
           'move-test-reservation',
+          'pay-test-reservation',
         ]}
         testOnly={['create-test-reservation', 'move-test-reservation']}
       />

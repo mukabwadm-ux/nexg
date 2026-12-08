@@ -11,6 +11,44 @@ import type { ChangelogEntry } from './types';
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    kind: 'added',
+    title: 'Practise everything with a test key',
+    body: [
+      'Place a test customer order from your own catalogue with POST /v1/test/orders, then start, ready and decline it with your test key, under the same rules and with the same answers as real orders.',
+      'Make a test booking of any workflow kind (a tour, laundry, made to order, a membership, freight or a service job) with POST /v1/test/reservations and a workflow offering_model, and take its steps with POST /v1/reservations/{id}/steps. The steps run under the same workflow rules as live.',
+      'Make a test quote with price_required true, accept it with final_price_cents, and pay a test reservation with POST /v1/test/reservations/{id}/pay.',
+    ],
+    endpoints: ['create-test-order', 'pay-test-reservation'],
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
+    title: 'Test keys take order steps, workflow steps and quote prices',
+    body: [
+      'Start, ready and decline now work with a test key, on test customer orders. Workflow steps work with a test key on test workflow bookings, and accept takes final_price_cents on a test quote. Before, a test key was refused.',
+      'A test reservation now has price_required, price_guide and workflow, as a real one does. A test booking with a workflow moves only by its steps: start, complete, reschedule and the test status move refuse it.',
+    ],
+    endpoints: [
+      'start-order',
+      'ready-order',
+      'decline-order',
+      'create-test-reservation',
+      'move-test-reservation',
+      'reservation-step',
+      'accept-reservation',
+    ],
+  },
+  {
+    date: '2026-12-08',
+    kind: 'fixed',
+    title: 'Starting a diagnosis takes the customer’s agreement',
+    body: [
+      'StartDiagnosis on a service job now sends customer_agreed: true, with a note, once the customer agreed the diagnosis. Before, the step was refused.',
+    ],
+    endpoints: ['reservation-step'],
+  },
+  {
+    date: '2026-12-08',
     kind: 'fixed',
     title: 'Bookings are connected to the booking engine',
     body: [

@@ -269,3 +269,145 @@ test('an outside system runs a laundry pickup step by step through the API', asy
   });
   assert.equal(reservation.workflow?.state, 'PRICE_APPROVED');
 });
+
+/*
+ * 8 Dec 2026: a repair that starts with a diagnosis. The shared rules need the customer's agreement before the work
+ * is opened up, so StartDiagnosis takes customer_agreed as the other acceptances do, and still records its note.
+ */
+test('an outside system starts a diagnosis once the customer agreed it', async (t) => {
+  const now = Date.parse('2030-01-09T06:00:00Z');
+  const { payload, engine } = await engineFor('repair', () => now);
+  t.after(() => payload.destroy());
+  const owner = {
+    businessId: 'tyre-bay',
+    userId: 'owner',
+    role: 'owner',
+    expiresAt: Date.now() + 60_000_000,
+  } as any;
+  const customer = { ...owner, role: 'customer', userId: `account_${randomUUID()}` };
+  const api = { ...owner, role: 'platform', userId: 'api_key_k9' };
+  const key = () => randomUUID();
+  await engine.configure(owner, { subcategoryId: 'tire_service', published: true }, key());
+  const resource = async (name: string, kind: string) =>
+    (
+      (await engine.addResource(
+        owner,
+        {
+          name,
+          kind,
+          quantity: 1,
+          capacityUnit: 'place',
+          quantityScale: 0,
+          schedule: { days: [0, 1, 2, 3, 4, 5, 6], start: '08:00', end: '20:00' },
+        } as any,
+        key(),
+      )) as any
+    ).id as string;
+  const bay = await resource('Diagnostic bay', 'space');
+  const tech = await resource('Tyre technician', 'staff');
+  const holding = await resource('Vehicle holding space', 'space');
+  const service = (await engine.addOffering(
+    owner,
+    {
+      name: 'Slow leak check',
+      model: 'SERVICE_JOB',
+      resourceIds: [bay, tech, holding],
+      durationMinutes: 60,
+      priceMinor: 100000,
+      currency: 'KES',
+      intakeMode: 'merchant_approval',
+      active: true,
+      bookingEnabled: true,
+      leadTimeMinutes: 0,
+      horizonDays: 3650,
+      paymentPolicyId: 'NO_PREPAYMENT_V1',
+      changePolicyId: 'CHANGE_BEFORE_START_V1',
+      policyVersion: 1,
+      specialistSetup: {
+        model: 'SERVICE_JOB',
+        version: 1,
+        supplierComponents: [],
+        jobSchedulingMode: 'queue',
+        assessmentMode: 'diagnosis_required',
+        resourceIds: [bay, tech],
+        durationMinutes: 30,
+        partsRequired: false,
+        partsEvidenceKind: 'authorized_manual_reference',
+        custodyMode: 'merchant_holds',
+        custodyResourceIds: [holding],
+        custodyDurationMinutes: 120,
+      },
+    } as any,
+    key(),
+  )) as any;
+  const made = (await engine.createBooking(
+    customer,
+    {
+      offeringId: service.id,
+      customer: { name: 'Otieno' },
+      specialist: {
+        model: 'SERVICE_JOB',
+        jobDescription: 'A slow leak in the front left tyre.',
+        completionPromise: '2030-01-09T18:00:00+03:00',
+      },
+    } as any,
+    key(),
+    true,
+  )) as any;
+  const id = made.booking.id;
+
+  let reservation = await engine.platformReservation(api, id);
+  reservation = await platformStep(
+    engine,
+    api,
+    id,
+    {
+      expected_version: reservation.version,
+      step: 'AcceptServiceIntake',
+      note: 'The car is in the holding bay.',
+    },
+    key(),
+  );
+  assert.ok(reservation.workflow?.next_steps.includes('StartDiagnosis'));
+
+  await assert.rejects(
+    () =>
+      platformStep(
+        engine,
+        api,
+        id,
+        { expected_version: reservation.version, step: 'StartDiagnosis', note: 'Checking.' },
+        key(),
+      ),
+    refused(422, 'customer_agreement_required'),
+    'a diagnosis waits for the customer to agree it',
+  );
+  await assert.rejects(
+    () =>
+      platformStep(
+        engine,
+        api,
+        id,
+        { expected_version: reservation.version, step: 'StartDiagnosis', customer_agreed: true },
+        key(),
+      ),
+    refused(422, 'invalid_input'),
+    'and records what was done',
+  );
+  reservation = await platformStep(
+    engine,
+    api,
+    id,
+    {
+      expected_version: reservation.version,
+      step: 'StartDiagnosis',
+      customer_agreed: true,
+      note: 'The customer agreed the check; the technician began.',
+    },
+    key(),
+  );
+  assert.ok(
+    reservation.workflow?.next_steps.includes('IssueServiceQuote'),
+    `the diagnosis is under way: ${reservation.workflow?.state}`,
+  );
+});

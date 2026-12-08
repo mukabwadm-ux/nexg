@@ -1207,7 +1207,11 @@ export const TestReservationRequest = z
   .object({
     kind: z.enum(['reservation', 'request']).optional(),
     offering_name: z.string().min(1).max(200).optional(),
-    /** For example TRANSFER (the default), TOUR or APPOINTMENT. */
+    /**
+     * For example TRANSFER (the default) or APPOINTMENT. A workflow kind (TOUR,
+     * LINKED_WINDOWS, PRODUCTION_DUE, ENTITLEMENT, FREIGHT, SERVICE_JOB) gets
+     * its own steps to practise.
+     */
     offering_model: z
       .string()
       .regex(/^[A-Z_]{2,40}$/)
@@ -1220,10 +1224,56 @@ export const TestReservationRequest = z
     notes: z.string().max(2000).optional(),
     /** Above 0, the test reservation waits for payment, as a customer booking does. */
     total_cents: z.number().int().min(0).max(100_000_000_000).optional(),
+    /** A quote: no price until you accept it with final_price_cents. Leave total_cents out. */
+    price_required: z.boolean().optional(),
+    /** A quote's guide price, shown to the customer while they wait. */
+    price_guide: z
+      .object({
+        min_cents: z.number().int().min(0).max(100_000_000_000),
+        max_cents: z.number().int().min(0).max(100_000_000_000),
+      })
+      .strict()
+      .refine((guide) => guide.min_cents <= guide.max_cents, {
+        message: 'min_cents is at most max_cents.',
+      })
+      .optional(),
   })
   .strict();
 
 export type TestReservationRequest = z.infer<typeof TestReservationRequest>;
+
+/**
+ * POST /v1/test/orders: a test customer order, as if a customer ordered on
+ * NexG, so a test key can practise start, ready and decline. With no items it
+ * takes up to two from your catalogue.
+ */
+export const TestCustomerOrderRequest = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            item_id: Uuid,
+            variant_id: Uuid.optional(),
+            quantity: z.number().int().min(1).max(50).optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(20)
+      .optional(),
+    /** delivery (the default) or pickup: the customer collects it. */
+    fulfilment: z.enum(['delivery', 'pickup']).optional(),
+    /** mpesa_stk (the default), card or cash_on_delivery. */
+    payment_method: z.enum(['mpesa_stk', 'card', 'cash_on_delivery']).optional(),
+    /** Paid at once (the default). false waits for payment, so start is refused. Cash is never paid up front. */
+    paid: z.boolean().optional(),
+    /** Which of your branches prepares it. Your main branch unless you say. */
+    branch_id: Uuid.optional(),
+  })
+  .strict();
+
+export type TestCustomerOrderRequest = z.infer<typeof TestCustomerOrderRequest>;
 
 /** POST /v1/test/reservations/{id}/status. */
 export const TestReservationMove = z

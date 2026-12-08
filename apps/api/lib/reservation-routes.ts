@@ -10,6 +10,9 @@
  *   reservations. They read the real offerings and resources, and their
  *   changes to them are dry runs in the engine: checked under the live rules
  *   and answered as they would be, with applied false, but never saved.
+ *   A test workflow booking's steps run here, with the shared workflow rules
+ *   (lib/sandbox-workflow.ts), and the database keeps the result
+ *   (20270392000100).
  */
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
@@ -37,6 +40,12 @@ import {
 import { privateHeaders } from './cache';
 import { jsonError } from './http';
 import { noStoreFetch } from './no-store';
+import {
+  SandboxStepError,
+  takeTestStep,
+  type StepBody,
+  type TestWorkflowRow,
+} from './sandbox-workflow';
 
 export interface Authorized {
   credential: ApiCredential & { merchantId: string };
@@ -242,6 +251,9 @@ export const SANDBOX = {
   act: 'rpc_reservation_act_api_test',
   step: 'rpc_reservation_step_api_test',
   move: 'rpc_reservation_move_api_test',
+  workflowRead: 'rpc_reservation_workflow_read_api_test',
+  workflow: 'rpc_reservation_workflow_api_test',
+  pay: 'rpc_reservation_pay_api_test',
 } as const;
 
 type SandboxFunction = (typeof SANDBOX)[keyof typeof SANDBOX];
@@ -292,6 +304,86 @@ export function sandboxReservation(data: unknown) {
  */
 const SANDBOX_ACTIONS = new Set(['accept', 'decline', 'driver']);
 
+/** What a workflow booking refuses, as the engine does: its own steps do this. */
+const NOT_FOR_WORKFLOWS = new Set(['reschedule', 'start', 'complete']);
+export const OWN_STEPS =
+  'This booking runs through its own steps: send one of workflow.next_steps to POST /v1/reservations/{id}/steps.';
+
+/** A test reservation's full workflow state, or the refusal to send. */
+export async function testWorkflow(
+  credential: ApiCredential,
+  id: string,
+): Promise<(TestWorkflowRow & { status: string; workflow_state: unknown }) | Response> {
+  const { data, error } = await sandbox().rpc(SANDBOX.workflowRead, {
+    p_api_key: credential.rawKey,
+    p_id: id,
+  });
+  if (error) return sandboxRefusal(error);
+  const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+  if (row?.ok !== true || typeof row.version !== 'number' || typeof row.status !== 'string') {
+    return jsonError('internal_error', 'The test reservation could not be read.', { detail: row });
+  }
+  return {
+    version: row.version,
+    status: row.status,
+    total_cents: typeof row.total_cents === 'number' ? row.total_cents : null,
+    paid_cents: typeof row.paid_cents === 'number' ? row.paid_cents : 0,
+    payment_state: String(row.payment_state ?? ''),
+    workflow_state: (row.workflow_state ?? null) as TestWorkflowRow['workflow_state'],
+  };
+}
+
+/**
+ * POST /v1/reservations/{id}/steps with a test key: the step is taken here
+ * with the shared workflow rules, exactly as the engine takes it live, and the
+ * database saves the result under the version read.
+ */
+async function testStep(
+  credential: ApiCredential,
+  rate: RateLimitResult,
+  id: string,
+  body: StepBody,
+): Promise<Response> {
+  const row = await testWorkflow(credential, id);
+  if (row instanceof Response) return row;
+  if (!row.workflow_state) {
+    return jsonError(
+      'invalid_request',
+      'This booking has no workflow steps: use accept, start, complete or cancel.',
+    );
+  }
+  if (row.status === 'cancelled') {
+    return jsonError('conflict', 'This workflow is finished: no step is possible.');
+  }
+  let taken;
+  try {
+    taken = takeTestStep(row, body, Date.now());
+  } catch (error) {
+    if (error instanceof SandboxStepError) {
+      return jsonError(error.status === 400 ? 'invalid_request' : 'conflict', error.message);
+    }
+    throw error;
+  }
+  const { data, error } = await sandbox().rpc(SANDBOX.workflow, {
+    p_api_key: credential.rawKey,
+    p_id: id,
+    p_expected_version: body.expected_version,
+    p_step: body.step,
+    p_state: taken.state,
+    p_view: taken.view,
+    p_status: taken.status,
+    p_total_cents: taken.total_cents,
+  });
+  if (error) return sandboxRefusal(error);
+  const reservation = sandboxReservation(data);
+  if (!reservation.success) {
+    return jsonError('internal_error', 'The test reservation could not be read back.', {
+      detail: reservation.error.issues,
+    });
+  }
+  return answer({ reservation: reservation.data }, rate, credential);
+}
+
 /**
  * POST /v1/reservations/{id}/accept, /decline, /reschedule, /start,
  * /complete, /cancel, /steps and PUT /driver: the engine for a live key, the
@@ -331,25 +423,15 @@ export async function reservationAction<S extends z.ZodTypeAny>(
   if (body instanceof Response) return body;
 
   if (credential.environment === 'test') {
-    // Test reservations are trips with their price already set: no workflow, no quote.
-    if (action === 'steps') {
-      return jsonError(
-        'not_found',
-        'Test reservations have no workflow steps yet. Try steps with a live key on your own business.',
-        { status: 403 },
-      );
-    }
-    if (
-      action === 'accept' &&
-      (body as { final_price_cents?: unknown }).final_price_cents !== undefined
-    ) {
-      return jsonError(
-        'invalid_request',
-        'final_price_cents is only for a quote whose price_required is true.',
-        { fields: { final_price_cents: 'Leave it out: this reservation has its price.' } },
-      );
-    }
     if (!UUID.test(id)) return jsonError('not_found', 'Reservation not found');
+    // A workflow booking takes its own steps, with the shared rules.
+    if (action === 'steps') return testStep(credential, rate, id, body as StepBody);
+    if (NOT_FOR_WORKFLOWS.has(action)) {
+      const row = await testWorkflow(credential, id);
+      if (row instanceof Response) return row;
+      if (row.workflow_state) return jsonError('invalid_request', OWN_STEPS);
+    }
+    // accept checks a quote's final_price_cents in the database, as the engine does live.
     const { data, error } = SANDBOX_ACTIONS.has(action)
       ? await sandbox().rpc(SANDBOX.act, {
           p_api_key: credential.rawKey,
