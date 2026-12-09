@@ -329,7 +329,7 @@ export async function setItemStock(
   const { error } = await client.rpc('rpc_merchant_stock_set', {
     p_branch_id: branchId,
     p_item_id: itemId,
-    p_on_hand: onHand,
+    p_on_hand: onHand ?? undefined, // left out = default null: stop counting here
   });
   if (error) return { ok: false, message: error.message };
   revalidatePath('/merchant/menu');
