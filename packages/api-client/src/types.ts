@@ -37,13 +37,13 @@ export type ApiOrder = {
     name: string;
     /** The words for a gift card. */
     message: string | null;
+    /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
+    item_id: string | null;
     quantity: number;
     /** The customer's note on this line. */
     note: string | null;
     total_cents: number;
     line_id: string;
-    /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
-    item_id: string | null;
     /** The version chosen, for example `Large · Red`. */
     variant: string | null;
     /** Your own code on that version, as you set it in your catalogue. */
@@ -104,13 +104,13 @@ export type ApiOrderLine = {
   name: string;
   /** The words for a gift card. */
   message: string | null;
+  /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
+  item_id: string | null;
   quantity: number;
   /** The customer's note on this line. */
   note: string | null;
   total_cents: number;
   line_id: string;
-  /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
-  item_id: string | null;
   /** The version chosen, for example `Large · Red`. */
   variant: string | null;
   /** Your own code on that version, as you set it in your catalogue. */
@@ -190,6 +190,7 @@ export type ApiReservation = {
     /** The scope (itinerary, specification or setup) version a price or acceptance refers to. */
     scope_version: number | null;
   } | null;
+  updated_at: string | null;
   currency: 'KES';
   starts_at: string | null;
   ends_at: string | null;
@@ -212,7 +213,6 @@ export type ApiReservation = {
   payment_state: string | null;
   /** Goes up with every change, so an older copy can be told from a newer one. */
   version: number;
-  updated_at: string | null;
   /** The departure or session, for a tour or class with set times. */
   occurrence_id: string | null;
   /** The vehicles, rooms, staff or places it holds. */
@@ -307,6 +307,7 @@ export type ApiReservationSummary = {
   id: string;
   /** requested, confirmed, in_progress, completed or cancelled. */
   status: 'requested' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
+  updated_at: string | null;
   starts_at: string | null;
   ends_at: string | null;
   /** Seats, passengers or units, as the offering counts them. */
@@ -325,7 +326,6 @@ export type ApiReservationSummary = {
   payment_state: string | null;
   /** Goes up with every change, so an older copy can be told from a newer one. */
   version: number;
-  updated_at: string | null;
 };
 
 export type ApiResource = {
@@ -579,6 +579,73 @@ export type CatalogueItem = {
   highlighted: boolean | null;
 };
 
+export type BranchStock = {
+  branch_id: string;
+  on_hand: number;
+  updated_at: string;
+};
+
+export type CatalogueVariantStock = {
+  code: string | null;
+  price_kes: number;
+  available: boolean;
+  variant_id: string;
+  stock: {
+    branch_id: string;
+    on_hand: number;
+    updated_at: string;
+  }[];
+};
+
+export type MerchantCatalogueItem = {
+  id: string;
+  name: string;
+  sort: number | null;
+  code: string | null;
+  description: string | null;
+  merchant_id: string;
+  section_id: string | null;
+  price_kes: number;
+  available: boolean | null;
+  age_restricted: boolean | null;
+  highlighted: boolean | null;
+  stock: {
+    branch_id: string;
+    on_hand: number;
+    updated_at: string;
+  }[];
+  section: string;
+  sold_out: boolean;
+  requires_buyer_id: boolean;
+  variants: {
+    code: string | null;
+    price_kes: number;
+    available: boolean;
+    variant_id: string;
+    stock: {
+      branch_id: string;
+      on_hand: number;
+      updated_at: string;
+    }[];
+  }[];
+};
+
+export type CatalogueSyncResult = {
+  code: string;
+  variant_id: string | null;
+  action: 'created' | 'updated' | 'unchanged';
+  /** Null for a new product with a test key, which saves nothing. */
+  item_id: string | null;
+};
+
+export type StockSetResult = {
+  code: string;
+  branch_id: string;
+  on_hand: number | null;
+  variant_id: string | null;
+  item_id: string;
+};
+
 export type DeliveryCheck = {
   message: string | null;
   city_slug: string | null;
@@ -729,13 +796,13 @@ export type WebhookEvent = {
         name: string;
         /** The words for a gift card. */
         message: string | null;
+        /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
+        item_id: string | null;
         quantity: number;
         /** The customer's note on this line. */
         note: string | null;
         total_cents: number;
         line_id: string;
-        /** The catalogue item (GET /v1/catalog/items). Null for a line with no item, such as a custom one. */
-        item_id: string | null;
         /** The version chosen, for example `Large · Red`. */
         variant: string | null;
         /** Your own code on that version, as you set it in your catalogue. */
@@ -793,6 +860,7 @@ export type WebhookEvent = {
       id: string;
       /** requested, confirmed, in_progress, completed or cancelled. */
       status: 'requested' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
+      updated_at: string | null;
       starts_at: string | null;
       ends_at: string | null;
       /** Seats, passengers or units, as the offering counts them. */
@@ -811,7 +879,6 @@ export type WebhookEvent = {
       payment_state: string | null;
       /** Goes up with every change, so an older copy can be told from a newer one. */
       version: number;
-      updated_at: string | null;
     };
     /** booking.status_changed and reservation.status_changed only. */
     previous_status?: 'requested' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';

@@ -16,10 +16,11 @@ export interface V1Route {
 }
 
 export const V1_ROUTES: readonly V1Route[] = [
-  { path: '/v1/catalog/items', methods: ['GET', 'PATCH'] },
+  { path: '/v1/catalog/items', methods: ['GET', 'PATCH', 'PUT'] },
   { path: '/v1/catalog/items/{id}', methods: ['PATCH'] },
   { path: '/v1/catalog/merchants', methods: ['GET'] },
   { path: '/v1/catalog/merchants/{id}', methods: ['GET'] },
+  { path: '/v1/catalog/stock', methods: ['PUT'] },
   { path: '/v1/delivery/check', methods: ['POST'] },
   { path: '/v1/experiences', methods: ['GET'] },
   { path: '/v1/orders', methods: ['GET', 'POST'] },

@@ -13,7 +13,9 @@ import {
   setItemRequiresBuyerId,
   setItemPrice,
   setMinOrder,
+  setItemCode,
   setItemSoldOut,
+  setItemStock,
   type Outcome,
 } from '@/app/merchant/actions';
 import { uploadCatalogueImage } from '@/lib/catalogue-images';
@@ -55,6 +57,20 @@ export interface ItemRow {
   requires_buyer_id?: boolean;
   /** Whether the item takes a message; undefined until the database has it. */
   message?: { label: string | null; maxLength: number };
+  /** The shop's own product code; undefined until the database has it. */
+  code?: string | null;
+  /** Counted per version instead, under Choices and versions. */
+  hasVersions?: boolean;
+  /** Each open branch's count (null: not counted), main branch first; undefined until the database has it. */
+  stock?: ItemStock[];
+}
+
+export interface ItemStock {
+  branchId: string;
+  branchName: string;
+  /** The branch checkout sends orders to: its count is what customers can buy. */
+  selling: boolean;
+  onHand: number | null;
 }
 
 export interface SectionRow {
@@ -92,6 +108,9 @@ export function Menu({
   const [busy, setBusy] = React.useState<string | null>(null);
   const [said, setSaid] = React.useState<Outcome | null>(null);
   const [edits, setEdits] = React.useState<Record<string, string>>({});
+  // The item whose branch counts are open for editing, and the counts typed so far.
+  const [stockOpen, setStockOpen] = React.useState<string | null>(null);
+  const [stockDraft, setStockDraft] = React.useState<Record<string, string>>({});
   const [minOrder, setMinOrderDraft] = React.useState(
     minOrderKes == null ? '' : String(minOrderKes),
   );
@@ -211,6 +230,25 @@ export function Menu({
                         .join(' · ')}
                     </p>
                   )}
+                  {(i.code ||
+                    (i.stock && !i.hasVersions && i.stock.some((b) => b.onHand !== null))) && (
+                    <p className="text-muted mt-1 text-[0.6875rem] font-bold tabular-nums">
+                      {[
+                        i.code ? `Code ${i.code}` : null,
+                        i.stock && !i.hasVersions
+                          ? i.stock
+                              .filter((b) => b.onHand !== null)
+                              .map(
+                                (b) =>
+                                  `${i.stock!.length > 1 ? `${b.branchName}: ` : ''}${b.onHand} in stock`,
+                              )
+                              .join(' · ')
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
@@ -269,6 +307,51 @@ export function Menu({
                       }`}
                     >
                       {busy === `s${i.id}` ? '…' : i.sold_out ? 'Sold out' : 'In stock'}
+                    </button>
+                  )}
+                  {i.code !== undefined && (
+                    <button
+                      type="button"
+                      disabled={busy === `c${i.id}`}
+                      onClick={() => {
+                        const asked = window.prompt(
+                          `Your own code for ${i.name}, as your till or stock system knows it. Your system uses it to send products and stock to NexG. Leave it empty to clear it.`,
+                          i.code ?? '',
+                        );
+                        if (asked === null) return;
+                        void run(`c${i.id}`, () => setItemCode(i.id, asked));
+                      }}
+                      title={i.code ? `Code ${i.code}` : 'Give this product your own code.'}
+                      className={`rounded-lg px-3 py-2 text-[0.6875rem] font-extrabold transition-colors disabled:opacity-40 ${
+                        i.code ? 'bg-bg text-ink' : 'border-border-strong text-muted border'
+                      }`}
+                    >
+                      {busy === `c${i.id}` ? '…' : 'Code'}
+                    </button>
+                  )}
+                  {i.stock && !i.hasVersions && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStockOpen((open) => (open === i.id ? null : i.id));
+                        setStockDraft(
+                          Object.fromEntries(
+                            i.stock!.map((b) => [
+                              b.branchId,
+                              b.onHand === null ? '' : String(b.onHand),
+                            ]),
+                          ),
+                        );
+                      }}
+                      aria-expanded={stockOpen === i.id}
+                      title="How many each branch has. The main branch's count is what customers can buy."
+                      className={`rounded-lg px-3 py-2 text-[0.6875rem] font-extrabold transition-colors ${
+                        i.stock.some((b) => b.onHand !== null)
+                          ? 'bg-bg text-ink'
+                          : 'border-border-strong text-muted border'
+                      }`}
+                    >
+                      Stock
                     </button>
                   )}
                   {i.message && (
@@ -348,6 +431,76 @@ export function Menu({
                     ×
                   </button>
                 </div>
+
+                {stockOpen === i.id && i.stock && (
+                  <div className="border-border bg-bg basis-full rounded-lg border p-3">
+                    <p className="text-muted mb-2 text-[0.6875rem] font-semibold">
+                      How many each branch has. Leave a branch empty if you don’t count it there.
+                      The main branch’s count is what customers can buy: at 0 the product shows as
+                      sold out, and each order takes from it.
+                    </p>
+                    <div className="flex flex-wrap items-end gap-3">
+                      {i.stock.map((b) => (
+                        <label key={b.branchId} className="flex flex-col gap-1">
+                          <span className="text-muted text-[0.6875rem] font-bold">
+                            {b.branchName}
+                            {b.selling && i.stock!.length > 1 ? ' (main)' : ''}
+                          </span>
+                          <input
+                            inputMode="numeric"
+                            placeholder="Not counted"
+                            aria-label={`Stock of ${i.name} at ${b.branchName}`}
+                            className={`${input} w-28 text-right tabular-nums`}
+                            value={stockDraft[b.branchId] ?? ''}
+                            onChange={(e) =>
+                              setStockDraft((d) => ({
+                                ...d,
+                                [b.branchId]: e.target.value.replace(/\D/g, ''),
+                              }))
+                            }
+                          />
+                        </label>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={busy === `k${i.id}`}
+                        onClick={async () => {
+                          const changed = i.stock!.filter(
+                            (b) =>
+                              (stockDraft[b.branchId] ?? '') !==
+                              (b.onHand === null ? '' : String(b.onHand)),
+                          );
+                          if (!changed.length) {
+                            setStockOpen(null);
+                            return;
+                          }
+                          const r = await run(`k${i.id}`, async () => {
+                            for (const b of changed) {
+                              const typed = stockDraft[b.branchId] ?? '';
+                              const result = await setItemStock(
+                                i.id,
+                                b.branchId,
+                                typed === '' ? null : Number(typed),
+                              );
+                              if (!result.ok) return result;
+                            }
+                            return {
+                              ok: true,
+                              message:
+                                changed.length === 1
+                                  ? `Stock saved for ${changed[0]!.branchName}.`
+                                  : `Stock saved for ${changed.length} branches.`,
+                            };
+                          });
+                          if (r.ok) setStockOpen(null);
+                        }}
+                        className="bg-gold text-ink rounded-lg px-3 py-2 text-[0.6875rem] font-extrabold disabled:opacity-40"
+                      >
+                        {busy === `k${i.id}` ? '…' : 'Save stock'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </li>
             );
           })}

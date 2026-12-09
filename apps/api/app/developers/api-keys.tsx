@@ -91,10 +91,15 @@ export function ApiKeys({
       <p className="text-ink/60 mt-1 text-xs">
         {[
           k.merchantId ? (byId.get(k.merchantId)?.tradingName ?? 'A merchant') : 'No merchant',
+          k.branchId
+            ? `Branch: ${byId.get(k.merchantId ?? '')?.branches.find((b) => b.id === k.branchId)?.name ?? 'one branch'}`
+            : null,
           k.scopes.join(', '),
           `issued ${when(k.createdAt)}`,
           k.lastUsedAt ? `last used ${when(k.lastUsedAt)}` : 'not used yet',
-        ].join(' · ')}
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </p>
       {k.state === 'active' && (
         <div className="mt-2">

@@ -92,7 +92,7 @@ function KeysTable({
                 <strong className="font-mono">{k.prefix}…</strong>{' '}
                 {k.environment === 'test' && <TestBadge />}
                 <span className={cn(s.small, s.muted)} style={{ display: 'block' }}>
-                  Created {when(k.createdAt)}
+                  {k.branchName ? `${k.branchName} only · ` : ''}Created {when(k.createdAt)}
                 </span>
               </td>
               <td className={s.muted}>

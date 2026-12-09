@@ -62,7 +62,7 @@ export default function ShopsGuidePage() {
         { id: 'flow', label: 'How an order flows' },
         { id: 'order', label: 'What an order tells you' },
         { id: 'steps', label: 'Start, ready and decline' },
-        { id: 'catalogue', label: 'Prices and stock' },
+        { id: 'catalogue', label: 'Products, prices and stock' },
         { id: 'branches', label: 'Many branches' },
         { id: 'practise', label: 'Practising' },
         { id: 'calls', label: 'The calls you use' },
@@ -170,26 +170,43 @@ export default function ShopsGuidePage() {
         <A href="/docs/going-live">From your merchant portal to live</A>.
       </P>
 
-      <H2 id="catalogue">Prices and stock</H2>
+      <H2 id="catalogue">Products, prices and stock</H2>
       <P>
-        Your till or ERP stays the master of prices and stock. Send what changed with{' '}
-        <C>PATCH /v1/catalog/items</C>, up to 100 items in one all-or-nothing call: the price in
-        whole shillings and whether it is available. It is live for the next order. This needs a key
-        with <Strong>Update your catalogue</Strong>, which the owner can issue at any time; a test
-        key answers with the result but changes nothing.
+        Your till, ERP or stock system stays the master of your products. Send them with{' '}
+        <A href="/docs/reference/sync-catalogue-items">PUT /v1/catalog/items</A>, up to 100 a call,
+        each named by your own product code: a new code makes a product (name and price needed), a
+        code NexG knows changes only what you send. They appear in your merchant portal’s Menu page,
+        beside the products typed in there, and can be ordered at once. A live key adds new products
+        once NexG has confirmed your connection; changing prices and availability never waits.
+      </P>
+      <P>
+        Send stock with <A href="/docs/reference/set-catalogue-stock">PUT /v1/catalog/stock</A>:
+        how many of each product, or each version, a branch has, up to 500 counts a call. Your
+        selling branch’s count is what customers can buy. At 0 the product shows as sold out, each
+        order takes from the count, and a cancelled order puts it back. Products added in the portal
+        before you had codes are given one in the Menu page; versions (sizes, colours) get theirs in
+        the portal’s versions editor.
+      </P>
+      <P>
+        To change only prices or availability by NexG’s ids, <C>PATCH /v1/catalog/items</C> still
+        works. All of these need a key with <Strong>Update your catalogue</Strong>; a test key
+        answers with the result but changes nothing.
       </P>
 
       <H2 id="branches">Many branches</H2>
       <P>
-        One business with many stores, a supermarket chain say, uses one key for the whole business.
-        Every order names its <C>branch</C>; route it to that store’s POS. Branch ids are listed by{' '}
-        <A href="/docs/reference/get-merchant">GET /v1/catalog/merchants/{'{id}'}</A>.
+        Every order names its <C>branch</C>. A business with many stores, a supermarket chain say,
+        can give each store’s till its own key: in the developer console, the owner picks the branch
+        when making the key. A branch key lists and steps that branch’s orders only and sends that
+        branch’s stock without naming it. Products and prices are shared by every branch, so they
+        are sent with a key for the whole business, which also sees every branch’s orders.
       </P>
-      <Callout tone="soon" title="Coming for chains">
+      <Callout tone="soon" title="Still to come for chains">
         <p>
-          A key per branch, listing orders by branch, and product codes on items that have no
-          versions. Until then, filter by <C>branch.branch_id</C> in your system, and match an item
-          with no versions by its <C>item_id</C> from <C>GET /v1/catalog/items</C>.
+          NexG’s checkout sends every order to your selling branch (your primary one) for now, so
+          other branches’ counts are kept but do not yet decide what customers can buy. Orders going
+          to the nearest branch, branch prices, and webhooks for one branch come next. Bookings
+          (appointments, rentals) work with keys for the whole business only.
         </p>
       </Callout>
 
@@ -224,6 +241,8 @@ export default function ShopsGuidePage() {
           'ready-order',
           'decline-order',
           'list-catalogue-items',
+          'sync-catalogue-items',
+          'set-catalogue-stock',
           'update-catalogue-items',
           'update-catalogue-item',
           'get-merchant',

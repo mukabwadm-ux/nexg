@@ -11,6 +11,7 @@ export {
   NexgClient,
   type CatalogueChange,
   type CatalogueItemChange,
+  type CatalogueSyncItem,
   type ChangeOptions,
   type ExperienceListParams,
   type MerchantListParams,
@@ -18,6 +19,7 @@ export {
   type Page,
   type PageParams,
   type ReservationListParams,
+  type StockCount,
   type TestStage,
   type TestStatus,
 } from './client.js';

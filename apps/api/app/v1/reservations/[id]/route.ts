@@ -9,7 +9,14 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, withErrorEnvelope } from '@/lib/http';
-import { authenticate, enforceRateLimit, requireScope, API_SCOPES, ApiAuthError } from '@/lib/auth';
+import {
+  authenticate,
+  enforceRateLimit,
+  refuseBranchKey,
+  requireScope,
+  API_SCOPES,
+  ApiAuthError,
+} from '@/lib/auth';
 import { privateHeaders } from '@/lib/cache';
 import { BookingEngineUnavailable, engineDetail, engineGet } from '@/lib/booking-engine';
 import { SANDBOX, checkReservation, sandbox, sandboxRefusal } from '@/lib/reservation-routes';
@@ -27,6 +34,7 @@ export const GET = withErrorEnvelope(
     try {
       credential = await authenticate(request);
       requireScope(credential, API_SCOPES.merchant_read);
+      refuseBranchKey(credential);
       rate = await enforceRateLimit(credential, request, 'merchant_read');
     } catch (e) {
       if (e instanceof ApiAuthError) {

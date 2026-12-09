@@ -4168,6 +4168,7 @@ export type Database = {
       };
       api_key: {
         Row: {
+          branch_id: string | null;
           created_at: string;
           created_by: string | null;
           created_by_user: string | null;
@@ -4187,6 +4188,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          branch_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           created_by_user?: string | null;
@@ -4205,6 +4207,7 @@ export type Database = {
           state?: Database['public']['Enums']['api_credential_state'];
         };
         Update: {
+          branch_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           created_by_user?: string | null;
@@ -7974,6 +7977,7 @@ export type Database = {
           availability_notes: string | null;
           available: boolean;
           booking_offering_id: string | null;
+          code: string | null;
           created_at: string;
           description: string | null;
           dietary_labels: string[];
@@ -8015,6 +8019,7 @@ export type Database = {
           availability_notes?: string | null;
           available?: boolean;
           booking_offering_id?: string | null;
+          code?: string | null;
           created_at?: string;
           description?: string | null;
           dietary_labels?: string[];
@@ -8055,6 +8060,7 @@ export type Database = {
           availability_notes?: string | null;
           available?: boolean;
           booking_offering_id?: string | null;
+          code?: string | null;
           created_at?: string;
           description?: string | null;
           dietary_labels?: string[];
@@ -9037,6 +9043,40 @@ export type Database = {
             referencedColumns: ['merchant_id'];
           },
         ];
+      };
+      catalogue_stock: {
+        Row: {
+          branch_id: string;
+          id: string;
+          item_id: string;
+          merchant_id: string;
+          on_hand: number;
+          updated_at: string;
+          updated_by: string;
+          variant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          id?: string;
+          item_id: string;
+          merchant_id: string;
+          on_hand: number;
+          updated_at?: string;
+          updated_by?: string;
+          variant_id?: string | null;
+        };
+        Update: {
+          branch_id?: string;
+          id?: string;
+          item_id?: string;
+          merchant_id?: string;
+          on_hand?: number;
+          updated_at?: string;
+          updated_by?: string;
+          variant_id?: string | null;
+        };
+        Relationships: [];
       };
       catalogue_variant: {
         Row: {
@@ -67611,6 +67651,7 @@ export type Database = {
           p_merchant_id?: string;
           p_rate_limit?: number;
           p_scopes?: Database['public']['Enums']['api_credential_scope'][];
+          p_branch_id?: string;
         };
         Returns: {
           key_id: string;
@@ -67621,6 +67662,7 @@ export type Database = {
       fn_api_key_lookup: {
         Args: { p_raw_key: string };
         Returns: {
+          branch_id: string;
           environment: string;
           key_id: string;
           merchant_id: string;
@@ -70562,8 +70604,13 @@ export type Database = {
         Args: { p_api_key: string; p_changes: Json; p_item_id: string };
         Returns: Json;
       };
-      rpc_catalogue_items_api: { Args: { p_api_key: string }; Returns: Json };
+      rpc_catalogue_items_api: {
+        Args: { p_api_key: string; p_include_stock?: boolean };
+        Returns: Json;
+      };
+      rpc_catalogue_items_sync_api: { Args: { p_api_key: string; p_items: Json }; Returns: Json };
       rpc_catalogue_items_update_api: { Args: { p_api_key: string; p_items: Json }; Returns: Json };
+      rpc_catalogue_stock_set_api: { Args: { p_api_key: string; p_lines: Json }; Returns: Json };
       rpc_category_commission_add: { Args: { p_category: string; p_payload: Json }; Returns: Json };
       rpc_category_commission_decide: {
         Args: { p_approve: boolean; p_note?: string; p_rate_id: string };
@@ -74827,6 +74874,15 @@ export type Database = {
       };
       rpc_merchant_item_variants_save: {
         Args: { p_item_id: string; p_payload: Json };
+        Returns: Json;
+      };
+      rpc_merchant_stock_set: {
+        Args: {
+          p_branch_id: string;
+          p_item_id: string;
+          p_on_hand?: number | null;
+          p_variant_id?: string;
+        };
         Returns: Json;
       };
       rpc_merchant_live_email: { Args: { p_merchant_id: string }; Returns: Json };

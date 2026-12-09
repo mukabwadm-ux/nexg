@@ -34,6 +34,8 @@ const RequestSchema = z.object({
   merchant_id: z.string().uuid().nullable(),
   rate_limit: z.number().int().min(10).max(600).default(60),
   environment: z.enum(['live', 'test']).default('live'),
+  /** A key for one of the merchant's branches; null for the whole business. */
+  branch_id: z.string().uuid('Choose one of the business’s branches.').nullable(),
 });
 
 const LIVE_CHANGES_NEED_NEXG =
@@ -45,6 +47,7 @@ export interface IssuedKey {
   keyPrefix: string;
   scopes: string[];
   merchantId: string | null;
+  branchId: string | null;
   environment: 'live' | 'test';
 }
 
@@ -86,6 +89,7 @@ export async function issueApiKey(formData: FormData): Promise<IssueResult> {
     merchant_id: (formData.get('merchant_id') as string) || null,
     rate_limit: Number(formData.get('rate_limit') ?? 60),
     environment: (formData.get('environment') as string) || 'live',
+    branch_id: (formData.get('branch_id') as string) || null,
   });
 
   if (!parsed.success) {
@@ -101,7 +105,15 @@ export async function issueApiKey(formData: FormData): Promise<IssueResult> {
     };
   }
 
-  const { scopes, merchant_id, rate_limit, environment } = parsed.data;
+  const { scopes, merchant_id, rate_limit, environment, branch_id } = parsed.data;
+
+  if (branch_id && !merchant_id) {
+    return {
+      ok: false,
+      message: 'A key for one branch belongs to its business: choose the business first.',
+      fields: { branch_id: 'Choose the business first.' },
+    };
+  }
 
   /*
    * A live key that makes changes (books on account, starts, readies and
@@ -185,6 +197,8 @@ export async function issueApiKey(formData: FormData): Promise<IssueResult> {
     // Sent only for a test key, so a live key is issued the same way it
     // was before test keys existed.
     ...(environment === 'test' ? { p_environment: 'test' } : {}),
+    // Sent only for a branch key, as p_environment is for a test key.
+    ...(branch_id ? { p_branch_id: branch_id } : {}),
   });
 
   if (error) {
@@ -215,6 +229,7 @@ export async function issueApiKey(formData: FormData): Promise<IssueResult> {
       keyPrefix: row.key_prefix,
       scopes,
       merchantId: merchant_id,
+      branchId: branch_id,
       environment,
     },
   };

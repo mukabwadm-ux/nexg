@@ -29,6 +29,11 @@ export interface ApiCredential {
   /** Kept only for the request and forwarded to the existing owned RPC. Never log it. */
   rawKey: string;
   merchantId: string | null;
+  /**
+   * A key for one of the merchant's branches: the database gives it that
+   * branch's orders and stock only. Null: the whole business.
+   */
+  branchId: string | null;
   scopes: ApiScope[];
   rateLimit: number;
   anonymous: boolean;
@@ -90,6 +95,7 @@ export async function authenticate(request: Request): Promise<ApiCredential> {
       keyId: '',
       rawKey: '',
       merchantId: null,
+      branchId: null,
       scopes: [API_SCOPES.public_read],
       rateLimit: 120,
       anonymous: true,
@@ -110,6 +116,7 @@ export async function authenticate(request: Request): Promise<ApiCredential> {
     scopes?: unknown;
     rate_limit?: unknown;
     environment?: unknown;
+    branch_id?: unknown;
   } | null;
   if (!row) {
     // Unknown, revoked, expired and access-restricted credentials share one response.
@@ -126,7 +133,10 @@ export async function authenticate(request: Request): Promise<ApiCredential> {
     !Number.isInteger(row.rate_limit) ||
     row.rate_limit < 1 ||
     // Absent only before the test-keys migration (20261217000100) runs: then every key is live.
-    !(row.environment === undefined || row.environment === 'live' || row.environment === 'test')
+    !(row.environment === undefined || row.environment === 'live' || row.environment === 'test') ||
+    // Absent only before the branch-keys migration (20270393000100) runs: then no key is a branch's.
+    !(row.branch_id === undefined || row.branch_id === null || typeof row.branch_id === 'string') ||
+    (typeof row.branch_id === 'string' && row.merchant_id === null)
   ) {
     throw new ApiAuthError('The API key could not be checked.', 'internal_error', 503);
   }
@@ -134,6 +144,7 @@ export async function authenticate(request: Request): Promise<ApiCredential> {
     keyId: row.key_id,
     rawKey: raw,
     merchantId: row.merchant_id,
+    branchId: typeof row.branch_id === 'string' ? row.branch_id : null,
     scopes: row.scopes as ApiScope[],
     rateLimit: Math.min(row.rate_limit, 600),
     anonymous: false,
@@ -144,6 +155,20 @@ export async function authenticate(request: Request): Promise<ApiCredential> {
 export function requireScope(credential: ApiCredential, scope: ApiScope): void {
   if (credential.scopes.includes(scope)) return;
   throw new ApiAuthError('This credential does not have the scope for that.', 'not_found', 403);
+}
+
+/**
+ * Bookings, resources and closures live in the booking engine, which has no
+ * branches yet: a key for one branch cannot see or change them, rather than
+ * see every branch's.
+ */
+export function refuseBranchKey(credential: ApiCredential): void {
+  if (credential.branchId === null) return;
+  throw new ApiAuthError(
+    'This key is for one branch. Bookings, resources and closures are the whole business’s: use a key for the whole business.',
+    'not_found',
+    403,
+  );
 }
 
 /**

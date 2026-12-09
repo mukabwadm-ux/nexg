@@ -35,6 +35,8 @@ describe('API credential boundary', () => {
       keyId: '11111111-1111-4111-8111-111111111111',
       rawKey: 'existing-consumer-key',
       merchantId: '22222222-2222-4222-8222-222222222222',
+      // A key row without branch_id (before the branch-keys migration) is the whole business's.
+      branchId: null,
       scopes: ['public_read', 'merchant_read'],
       rateLimit: 60,
       anonymous: false,

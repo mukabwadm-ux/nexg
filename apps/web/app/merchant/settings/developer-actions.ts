@@ -24,6 +24,8 @@ export interface DeveloperKey {
   prefix: string;
   environment: 'live' | 'test';
   scopes: string[];
+  /** The branch a key serves, for a key made for one branch; null for the whole business. */
+  branchName: string | null;
   state: 'active' | 'expired' | 'revoked';
   createdAt: string;
   lastUsedAt: string | null;
@@ -70,6 +72,7 @@ export type DeveloperAccess =
 const KeyRow = z.object({
   id: z.string(),
   key_prefix: z.string(),
+  branch_id: z.string().nullable().optional(),
   environment: z.string().nullable().optional(),
   scopes: z.array(z.string()).nullable(),
   state: z.string(),
@@ -135,7 +138,7 @@ export async function loadDeveloperAccess(merchantId: string): Promise<Developer
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, message: 'Sign in again to see developer access.' };
 
-  const [membership, keys, endpoints, liveAccess, merchant] = await Promise.all([
+  const [membership, keys, endpoints, liveAccess, merchant, branches] = await Promise.all([
     supabase
       .from('merchant_user')
       .select('role')
@@ -144,14 +147,23 @@ export async function loadDeveloperAccess(merchantId: string): Promise<Developer
       .maybeSingle(),
     supabase
       .from('api_key')
-      .select('id, key_prefix, environment, scopes, state, created_at, last_used_at, expires_at')
+      .select(
+        'id, key_prefix, branch_id, environment, scopes, state, created_at, last_used_at, expires_at',
+      )
       .eq('merchant_id', merchantId)
       .order('created_at', { ascending: false })
       .limit(50),
     supabase.rpc('rpc_api_webhook_endpoints'),
     supabase.rpc('rpc_api_live_access', { p_merchant_id: merchantId }),
     supabase.from('merchant').select('status').eq('id', merchantId).maybeSingle(),
+    supabase.from('merchant_branch').select('id, name, is_primary').eq('merchant_id', merchantId),
   ]);
+  // Branch names for keys made for one branch. Unreadable: the key still shows, as one branch's.
+  const branchName = new Map(
+    ((branches.data ?? []) as { id: string; name: string | null; is_primary: boolean }[]).map(
+      (b) => [b.id, b.name ?? (b.is_primary ? 'Main branch' : 'Branch')] as const,
+    ),
+  );
   const status = merchant.error ? undefined : (merchant.data as { status?: string } | null)?.status;
   const businessLive = status === undefined ? null : status === 'live';
 
@@ -172,6 +184,7 @@ export async function loadDeveloperAccess(merchantId: string): Promise<Developer
       prefix: k.key_prefix,
       environment: k.environment === 'test' ? 'test' : 'live',
       scopes: k.scopes ?? [],
+      branchName: k.branch_id ? (branchName.get(k.branch_id) ?? 'One branch') : null,
       state:
         k.state !== 'active'
           ? 'revoked'

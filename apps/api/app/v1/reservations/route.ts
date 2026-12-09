@@ -21,7 +21,14 @@ import {
   parseQuery,
   withErrorEnvelope,
 } from '@/lib/http';
-import { authenticate, enforceRateLimit, requireScope, API_SCOPES, ApiAuthError } from '@/lib/auth';
+import {
+  authenticate,
+  enforceRateLimit,
+  refuseBranchKey,
+  requireScope,
+  API_SCOPES,
+  ApiAuthError,
+} from '@/lib/auth';
 import { privateHeaders } from '@/lib/cache';
 import { BookingEngineUnavailable, engineDetail, engineGet } from '@/lib/booking-engine';
 import {
@@ -42,6 +49,7 @@ export const GET = withErrorEnvelope(async (request: Request) => {
   try {
     credential = await authenticate(request);
     requireScope(credential, API_SCOPES.merchant_read);
+    refuseBranchKey(credential);
     rate = await enforceRateLimit(credential, request, 'merchant_read');
   } catch (e) {
     if (e instanceof ApiAuthError) {
