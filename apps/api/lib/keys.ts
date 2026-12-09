@@ -14,6 +14,7 @@ import { z } from 'zod';
 const Row = z.object({
   id: z.string(),
   merchant_id: z.string().nullable(),
+  branch_id: z.string().nullable().optional(),
   key_prefix: z.string(),
   environment: z.string().nullable().optional(),
   scopes: z.array(z.string()).nullable(),
@@ -26,6 +27,8 @@ const Row = z.object({
 export interface ConsoleKey {
   id: string;
   merchantId: string | null;
+  /** A key for one branch of its merchant; null for the whole business. */
+  branchId: string | null;
   prefix: string;
   environment: 'live' | 'test';
   scopes: string[];
@@ -49,7 +52,7 @@ export async function listConsoleKeys(
   const { data, error } = await supabase
     .from('api_key')
     .select(
-      'id, merchant_id, key_prefix, environment, scopes, state, created_at, last_used_at, expires_at',
+      'id, merchant_id, branch_id, key_prefix, environment, scopes, state, created_at, last_used_at, expires_at',
     )
     .or(ids.length ? `merchant_id.in.(${ids.join(',')}),${own}` : own)
     .order('created_at', { ascending: false })
@@ -63,6 +66,7 @@ export async function listConsoleKeys(
     keys: rows.data.map((k) => ({
       id: k.id,
       merchantId: k.merchant_id,
+      branchId: k.branch_id ?? null,
       prefix: k.key_prefix,
       environment: k.environment === 'test' ? 'test' : 'live',
       scopes: k.scopes ?? [],

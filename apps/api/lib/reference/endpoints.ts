@@ -763,6 +763,14 @@ export const ENDPOINTS: EndpointDoc[] = [
         description:
           'A key bound to your merchant, with catalogue_write or merchant_read. Or send it as Authorization: Bearer <key>.',
       },
+      {
+        name: 'include',
+        in: 'query',
+        type: 'string',
+        required: false,
+        description:
+          'stock: each item also carries code (your product code), section (its section’s name), sold_out, requires_buyer_id, stock (its counts per branch, as branch_id, on_hand and updated_at; a branch key sees its own branch’s) and variants (each version’s variant_id, code, price_kes, available and stock). Leave it out for the catalogue item alone.',
+      },
     ],
     example: {},
     responseStatus: '200 OK',
@@ -819,6 +827,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     notes: [
       'A key with catalogue_write spends one token; a key with only merchant_read spends three, as an order read does.',
       'An item the merchant has not priced yet has price_kes null.',
+      'With include=stock, use the codes with Send your products and Send your stock.',
       'Merchant keys work only while the merchant may operate: not while it is paused, suspended or delisted, and not while its application is waiting for approval.',
     ],
     since: '2026-11-17',
@@ -1121,6 +1130,384 @@ export const ENDPOINTS: EndpointDoc[] = [
     ],
     since: '2026-11-18',
     source: 'apps/api/app/v1/catalog/items/route.ts',
+  },
+  {
+    slug: 'sync-catalogue-items',
+    method: 'PUT',
+    host: 'api',
+    path: '/v1/catalog/items',
+    status: 'live',
+    group: 'Catalogue',
+    title: 'Send your products',
+    summary: 'Add and update up to 100 products from your own system, by your own product codes.',
+    description: [
+      'Your own till, ERP or stock system sends its products to NexG, each named by your own product code. A code NexG has not seen makes a new product; a code it knows changes only the fields you send. New products show in your merchant portal’s Menu page, beside the ones typed in there, and customers can order them at once.',
+      'A new product needs name and price_kes. It goes in the section you name, which is made when your menu has none by that name, or in Products. A version’s code (a size or colour, set in the portal) takes price_kes and available only.',
+      'It is all or nothing: if any product is refused, nothing in the call is saved, and the error says which one and why. With a test key nothing is saved: the answer shows what would happen, with applied false.',
+      'A live key adds new products only once NexG has confirmed your connection (in your merchant portal: Settings, API and webhooks, Ask NexG to go live). Changes to products you already have do not wait. A key for one branch cannot send products, which every branch shares: it sends its branch’s stock with Send your stock.',
+    ],
+    auth: { kind: 'key', scope: 'catalogue_write', merchantBound: true },
+    rateCost: 1,
+    cache: 'no-store',
+    paginated: false,
+    params: [
+      {
+        name: 'X-Api-Key',
+        in: 'header',
+        type: 'string',
+        required: true,
+        description:
+          'A key for your whole business, with catalogue_write. A test key (nexg_test_…) saves nothing.',
+      },
+      {
+        name: 'Content-Type',
+        in: 'header',
+        type: 'string',
+        required: true,
+        description: 'application/json',
+      },
+    ],
+    example: {
+      body: {
+        items: [
+          {
+            code: 'HP-0231',
+            name: 'Silk eye mask',
+            description: 'Mulberry silk, adjustable strap',
+            price_kes: 1800,
+            section: 'Accessories',
+          },
+          { code: 'HP-0107', price_kes: 2400, available: true },
+        ],
+      },
+    },
+    requestResources: [
+      {
+        title: 'Products',
+        at: 'body',
+        fields: [
+          {
+            name: 'items',
+            type: 'array',
+            description: 'From 1 to 100 products, each code once. See Product.',
+          },
+        ],
+      },
+      {
+        title: 'Product',
+        at: 'body.items[]',
+        fields: [
+          {
+            name: 'code',
+            type: 'string',
+            description:
+              'Your own product code: letters, digits and . _ / -, up to 64, starting with a letter or digit. Used once in your business, whatever the case.',
+          },
+          {
+            name: 'name',
+            type: 'string',
+            description: '1 to 120 characters. Needed for a new product.',
+          },
+          {
+            name: 'description',
+            type: 'string',
+            nullable: true,
+            description: 'Up to 400 characters, or null to clear it. Optional.',
+          },
+          {
+            name: 'price_kes',
+            type: 'integer',
+            description: 'Whole shillings, from 1 to 1,000,000. Needed for a new product.',
+          },
+          {
+            name: 'section',
+            type: 'string',
+            description:
+              'The name of a section of your menu, 1 to 60 characters. Made when you have none by that name. A new product without one goes in Products. Optional.',
+          },
+          {
+            name: 'available',
+            type: 'boolean',
+            description:
+              'false takes it off sale, true puts it back. Optional; new products are on sale.',
+          },
+          {
+            name: 'age_restricted',
+            type: 'boolean',
+            description: 'Sold to adults only, with ID checked at hand-over. Optional.',
+          },
+          {
+            name: 'requires_buyer_id',
+            type: 'boolean',
+            description: 'The buyer gives a passport or national ID at checkout. Optional.',
+          },
+        ],
+      },
+    ],
+    responseStatus: '200 OK',
+    responseExample: {
+      ok: true,
+      data: {
+        applied: true,
+        created: 1,
+        updated: 1,
+        unchanged: 0,
+        items: [
+          {
+            code: 'HP-0231',
+            action: 'created',
+            item_id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+            variant_id: null,
+          },
+          {
+            code: 'HP-0107',
+            action: 'updated',
+            item_id: '9b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e',
+            variant_id: null,
+          },
+        ],
+      },
+      meta: { api_version: 'v1' },
+    },
+    responseResources: [
+      {
+        title: 'Saved',
+        at: 'data',
+        fields: [
+          {
+            name: 'applied',
+            type: 'boolean',
+            description:
+              'true when saved, with a live key. false with a test key, which saves nothing.',
+          },
+          { name: 'created', type: 'integer', description: 'How many new products.' },
+          { name: 'updated', type: 'integer', description: 'How many products changed.' },
+          {
+            name: 'unchanged',
+            type: 'integer',
+            description:
+              'How many already had what you sent: nothing is saved or recorded for them.',
+          },
+        ],
+      },
+      {
+        title: 'Outcome',
+        at: 'data.items[]',
+        fields: [
+          { name: 'code', type: 'string', description: 'Your code, as you sent it.' },
+          {
+            name: 'action',
+            type: 'string',
+            description: 'created, updated or unchanged.',
+          },
+          {
+            name: 'item_id',
+            type: 'uuid',
+            nullable: true,
+            description: 'NexG’s id for the product. Null for a new product with a test key.',
+          },
+          {
+            name: 'variant_id',
+            type: 'uuid',
+            nullable: true,
+            description: 'NexG’s id for the version, when the code is a version’s.',
+          },
+        ],
+      },
+    ],
+    errors: [
+      ...credentialErrors('catalogue_write', false),
+      {
+        status: 400,
+        code: 'invalid_request',
+        when: 'The body is not JSON with items, the list is empty or longer than 100, a code is sent twice or is not a valid code, a new product has no name or price_kes, a value breaks its rule, a version’s code carries more than price_kes and available, or another field is sent. The message or error.fields names each one.',
+      },
+      {
+        status: 403,
+        code: 'not_found',
+        when: 'The key is not bound to a merchant, is a key for one branch, or is a live key adding a product before NexG has confirmed your connection.',
+      },
+      {
+        status: 409,
+        code: 'conflict',
+        when: 'A code is already another product’s in your business.',
+      },
+      { status: 500, code: 'internal_error', when: 'NexG could not save the products.' },
+      UNEXPECTED_ERROR,
+    ],
+    notes: [
+      'One call costs one token, however many products it carries.',
+      'Sending a whole catalogue again is safe: products that already match are unchanged, and the same call made twice makes each product once.',
+      'Photos and versions (sizes, colours) are added in your merchant portal. Give a version its code there, then send its price and stock by that code.',
+      'Products you added in the portal before you had codes can be given a code in the portal’s Menu page; then this call updates them.',
+    ],
+    since: '2026-12-08',
+    source: 'apps/api/app/v1/catalog/items/route.ts',
+  },
+  {
+    slug: 'set-catalogue-stock',
+    method: 'PUT',
+    host: 'api',
+    path: '/v1/catalog/stock',
+    status: 'live',
+    group: 'Catalogue',
+    title: 'Send your stock',
+    summary: 'Tell NexG how many of each product a branch has, by your own product codes.',
+    description: [
+      'Your stock system sends how many of each product, or each version, a branch has, by your own product codes: up to 500 counts a call. The counts show in your merchant portal’s Menu page, per branch.',
+      'Each order goes to the customer’s nearest branch that has everything in it, and takes from that branch’s count; a cancelled order puts it back there. Once a product is counted at a branch, only branches that count it sell it, and it shows as sold out when none of them has any. A version (size, colour) works the same way, counted by its own code.',
+      'on_hand null stops counting a product at that branch: it goes back to being on sale or off sale by your own switch.',
+      'A key for one branch sends its own branch’s counts and needs no branch_id. A key for the whole business names the branch with branch_id when your business has more than one.',
+      'It is all or nothing: a code NexG does not know, a line sent twice, or a product counted that has versions (count each version instead), and nothing is saved. With a test key nothing is saved: the answer shows what would be, with applied false.',
+    ],
+    auth: { kind: 'key', scope: 'catalogue_write', merchantBound: true },
+    rateCost: 1,
+    cache: 'no-store',
+    paginated: false,
+    params: [
+      {
+        name: 'X-Api-Key',
+        in: 'header',
+        type: 'string',
+        required: true,
+        description:
+          'A key bound to your merchant, or to one of its branches, with catalogue_write. A test key (nexg_test_…) saves nothing.',
+      },
+      {
+        name: 'Content-Type',
+        in: 'header',
+        type: 'string',
+        required: true,
+        description: 'application/json',
+      },
+    ],
+    example: {
+      body: {
+        stock: [
+          { code: 'HP-0231', on_hand: 14, branch_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f' },
+          { code: 'HP-0107-RED-M', on_hand: 0, branch_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f' },
+        ],
+      },
+    },
+    requestResources: [
+      {
+        title: 'Counts',
+        at: 'body',
+        fields: [
+          {
+            name: 'stock',
+            type: 'array',
+            description: 'From 1 to 500 counts, each code once per branch. See Count.',
+          },
+        ],
+      },
+      {
+        title: 'Count',
+        at: 'body.stock[]',
+        fields: [
+          { name: 'code', type: 'string', description: 'Your product or version code.' },
+          {
+            name: 'on_hand',
+            type: 'integer',
+            nullable: true,
+            description: 'How many the branch has, a whole number from 0. null stops counting.',
+          },
+          {
+            name: 'branch_id',
+            type: 'uuid',
+            nullable: true,
+            description:
+              'Which branch. Needed when your business has more than one and the key is for the whole business. Orders show it as branch.branch_id.',
+          },
+        ],
+      },
+    ],
+    responseStatus: '200 OK',
+    responseExample: {
+      ok: true,
+      data: {
+        applied: true,
+        lines: [
+          {
+            code: 'HP-0231',
+            branch_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f',
+            on_hand: 14,
+            item_id: '8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+            variant_id: null,
+          },
+          {
+            code: 'HP-0107-RED-M',
+            branch_id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f',
+            on_hand: 0,
+            item_id: '9b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e',
+            variant_id: '0c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f',
+          },
+        ],
+      },
+      meta: { api_version: 'v1' },
+    },
+    responseResources: [
+      {
+        title: 'Saved',
+        at: 'data',
+        fields: [
+          {
+            name: 'applied',
+            type: 'boolean',
+            description:
+              'true when saved, with a live key. false with a test key, which saves nothing.',
+          },
+        ],
+      },
+      {
+        title: 'Count saved',
+        at: 'data.lines[]',
+        fields: [
+          { name: 'code', type: 'string', description: 'Your code, as you sent it.' },
+          { name: 'branch_id', type: 'uuid', description: 'The branch it counts.' },
+          {
+            name: 'on_hand',
+            type: 'integer',
+            nullable: true,
+            description: 'The count, or null when counting stopped.',
+          },
+          { name: 'item_id', type: 'uuid', description: 'NexG’s id for the product.' },
+          {
+            name: 'variant_id',
+            type: 'uuid',
+            nullable: true,
+            description: 'NexG’s id for the version, when the code is a version’s.',
+          },
+        ],
+      },
+    ],
+    errors: [
+      ...credentialErrors('catalogue_write', false),
+      {
+        status: 400,
+        code: 'invalid_request',
+        when: 'The body is not JSON with stock, the list is empty or longer than 500, a line has no code, an on_hand that is not a whole number from 0 or null, a branch that is not yours, no branch_id when your business has more than one branch, or another field; or a product with versions is counted as a whole. The message or error.fields names each one.',
+      },
+      {
+        status: 403,
+        code: 'not_found',
+        when: 'The key is not bound to a merchant, or is a key for one branch sending another branch’s stock.',
+      },
+      {
+        status: 404,
+        code: 'not_found',
+        when: 'No product or version of yours has one or more of the codes. The message names them. Nothing was saved.',
+      },
+      { status: 500, code: 'internal_error', when: 'NexG could not save the stock.' },
+      UNEXPECTED_ERROR,
+    ],
+    notes: [
+      'One call costs one token, however many counts it carries.',
+      'Send counts as often as your system changes them. NexG keeps a record of each call and the key that made it.',
+      'An order placed on NexG takes from its branch’s count at once, so your system sees it in List your catalogue items with include=stock and in the order’s lines.',
+    ],
+    since: '2026-12-08',
+    source: 'apps/api/app/v1/catalog/stock/route.ts',
   },
   {
     slug: 'list-zones',

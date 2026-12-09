@@ -136,6 +136,7 @@ export function DeveloperConsole({
   const [environment, setEnvironment] = useState<Environment>('live');
   const [scopes, setScopes] = useState<string[]>(['public_read']);
   const [merchantId, setMerchantId] = useState('');
+  const [branchId, setBranchId] = useState('');
   const [rateLimit, setRateLimit] = useState(60);
   const [issued, setIssued] = useState<{
     rawKey: string;
@@ -165,8 +166,12 @@ export function DeveloperConsole({
     }
   }
 
+  const branches = merchants.find((m) => m.id === merchantId)?.branches ?? [];
+  const isOwner = merchants.find((m) => m.id === merchantId)?.role === 'owner';
+
   function chooseMerchant(next: string) {
     setMerchantId(next);
+    setBranchId('');
     const confirmed = merchants.find((m) => m.id === next)?.liveChanges === 'confirmed';
     if (environment === 'live' && !confirmed) {
       setScopes((current) => current.filter((s) => s !== 'merchant_write'));
@@ -387,6 +392,34 @@ export function DeveloperConsole({
                       </label>
                     ))}
                   </div>
+
+                  {merchantId && isOwner && branches.length > 1 && (
+                    <div className="space-y-1 pt-1">
+                      <label htmlFor="branch_id" className="text-sm font-bold">
+                        Branch
+                      </label>
+                      <select
+                        id="branch_id"
+                        name="branch_id"
+                        value={branchId}
+                        onChange={(e) => setBranchId(e.target.value)}
+                        className="border-border bg-surface w-full rounded-lg border p-2 text-sm"
+                      >
+                        <option value="">Whole business</option>
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                            {b.primary ? ' (main)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-ink/60 text-xs">
+                        {branchId
+                          ? 'This key reads and steps this branch’s orders only and sends this branch’s stock. It cannot change products, which every branch shares, or use bookings.'
+                          : 'This key works for every branch. Choose a branch for a till or stock system that serves one branch.'}
+                      </p>
+                    </div>
+                  )}
 
                   {wantsMerchantScope && !merchantId && (
                     <p className="text-danger text-xs font-semibold">

@@ -39,6 +39,9 @@ export default async function MerchantMenu() {
     { data: messageData },
     { data: minOrderData },
     { data: digitalData },
+    { data: codeData },
+    { data: stockData },
+    { data: branchData },
   ] = await Promise.all([
     supabase
       .from('catalogue_item')
@@ -91,6 +94,20 @@ export default async function MerchantMenu() {
       .from('catalogue_item')
       .select('id, digital, requires_buyer_id')
       .eq('merchant_id', me.id),
+    // And product codes and branch stock (20270393000100): read alone, so the
+    // rest of the page loads before the database has them.
+    supabase.from('catalogue_item').select('id, code').eq('merchant_id', me.id),
+    supabase
+      .from('catalogue_stock')
+      .select('item_id, variant_id, branch_id, on_hand')
+      .eq('merchant_id', me.id),
+    supabase
+      .from('merchant_branch')
+      .select('id, name, is_primary')
+      .eq('merchant_id', me.id)
+      .is('deleted_at', null)
+      .order('is_primary', { ascending: false })
+      .order('sort'),
   ]);
 
   const itemRows = (data as ItemRow[] | null) ?? [];
@@ -121,8 +138,37 @@ export default async function MerchantMenu() {
       (digitalData as { id: string; digital: boolean; requires_buyer_id: boolean }[] | null) ?? []
     ).map((row) => [row.id, row]),
   );
+  const codes = new Map(
+    ((codeData as { id: string; code: string | null }[] | null) ?? []).map((row) => [
+      row.id,
+      row.code,
+    ]),
+  );
+  // Each order goes to the nearest branch that has it (20270393000100); the main branch is listed first.
+  const branches =
+    (branchData as { id: string; name: string | null; is_primary: boolean }[] | null) ?? [];
+  const stockRows =
+    (stockData as
+      | { item_id: string; variant_id: string | null; branch_id: string; on_hand: number }[]
+      | null) ?? null;
+  const counted = new Map<string, number>();
+  for (const row of stockRows ?? []) {
+    if (row.variant_id === null) counted.set(`${row.item_id}@${row.branch_id}`, row.on_hand);
+  }
+  const withVersions = new Set((variantData ?? []).map((v) => v.item_id));
   const items = itemRows.map((item) => ({
     ...item,
+    code: codeData ? (codes.get(item.id) ?? null) : undefined,
+    hasVersions: withVersions.has(item.id),
+    stock:
+      stockRows && branches.length
+        ? branches.map((b, n) => ({
+            branchId: b.id,
+            branchName: b.name ?? (b.is_primary ? 'Main branch' : `Branch ${n + 1}`),
+            main: b.is_primary,
+            onHand: counted.get(`${item.id}@${b.id}`) ?? null,
+          }))
+        : undefined,
     digital: digital.get(item.id)?.digital,
     requires_buyer_id: digital.get(item.id)?.requires_buyer_id,
     photo_url: item.photo_path ? (photoUrls.get(item.photo_path) ?? null) : null,

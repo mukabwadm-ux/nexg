@@ -4168,6 +4168,7 @@ export type Database = {
       };
       api_key: {
         Row: {
+          branch_id: string | null;
           created_at: string;
           created_by: string | null;
           created_by_user: string | null;
@@ -4187,6 +4188,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          branch_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           created_by_user?: string | null;
@@ -4205,6 +4207,7 @@ export type Database = {
           state?: Database['public']['Enums']['api_credential_state'];
         };
         Update: {
+          branch_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           created_by_user?: string | null;
@@ -4223,6 +4226,48 @@ export type Database = {
           state?: Database['public']['Enums']['api_credential_state'];
         };
         Relationships: [
+          {
+            foreignKeyName: 'api_key_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'branch_readiness_v';
+            referencedColumns: ['branch_id'];
+          },
+          {
+            foreignKeyName: 'api_key_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'dispatch_merchant_v';
+            referencedColumns: ['branch_id'];
+          },
+          {
+            foreignKeyName: 'api_key_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_branch';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'api_key_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_branch_list_v';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'api_key_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_branch_live_v';
+            referencedColumns: ['branch_id'];
+          },
+          {
+            foreignKeyName: 'api_key_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_branch_public';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'api_key_created_by_fkey';
             columns: ['created_by'];
@@ -7974,6 +8019,7 @@ export type Database = {
           availability_notes: string | null;
           available: boolean;
           booking_offering_id: string | null;
+          code: string | null;
           created_at: string;
           description: string | null;
           dietary_labels: string[];
@@ -8015,6 +8061,7 @@ export type Database = {
           availability_notes?: string | null;
           available?: boolean;
           booking_offering_id?: string | null;
+          code?: string | null;
           created_at?: string;
           description?: string | null;
           dietary_labels?: string[];
@@ -8055,6 +8102,7 @@ export type Database = {
           availability_notes?: string | null;
           available?: boolean;
           booking_offering_id?: string | null;
+          code?: string | null;
           created_at?: string;
           description?: string | null;
           dietary_labels?: string[];
@@ -9035,6 +9083,230 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'merchant_week_money_v';
             referencedColumns: ['merchant_id'];
+          },
+        ];
+      };
+      catalogue_stock: {
+        Row: {
+          branch_id: string;
+          id: string;
+          item_id: string;
+          merchant_id: string;
+          on_hand: number;
+          updated_at: string;
+          updated_by: string;
+          variant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          id?: string;
+          item_id: string;
+          merchant_id: string;
+          on_hand: number;
+          updated_at?: string;
+          updated_by?: string;
+          variant_id?: string | null;
+        };
+        Update: {
+          branch_id?: string;
+          id?: string;
+          item_id?: string;
+          merchant_id?: string;
+          on_hand?: number;
+          updated_at?: string;
+          updated_by?: string;
+          variant_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'catalogue_stock_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'branch_readiness_v';
+            referencedColumns: ['branch_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'dispatch_merchant_v';
+            referencedColumns: ['branch_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_branch';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_branch_list_v';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_branch_live_v';
+            referencedColumns: ['branch_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_branch_public';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_item_id_fkey';
+            columns: ['item_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalogue_item';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_item_id_fkey';
+            columns: ['item_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalogue_menu_public';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_item_id_fkey';
+            columns: ['item_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalogue_public';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_item_id_fkey';
+            columns: ['item_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalogue_variant_public';
+            referencedColumns: ['item_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_item_id_fkey';
+            columns: ['item_id'];
+            isOneToOne: false;
+            referencedRelation: 'featured_live_v';
+            referencedColumns: ['pinned_item_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'console_merchant_deactivated_v';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'console_merchant_deleted_v';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'console_merchant_directory_v';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'dispatch_merchant_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'fin_merchant_take_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'finance_merchant_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_dashboard_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_home_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_public';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_review_stats_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_settings_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_setup_progress_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_traits_public';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_merchant_id_fkey';
+            columns: ['merchant_id'];
+            isOneToOne: false;
+            referencedRelation: 'merchant_week_money_v';
+            referencedColumns: ['merchant_id'];
+          },
+          {
+            foreignKeyName: 'catalogue_stock_variant_id_fkey';
+            columns: ['variant_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalogue_variant';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -67602,8 +67874,13 @@ export type Database = {
       fn_api_booking_rider: { Args: { p_order_id: string }; Returns: Json };
       fn_api_booking_status: { Args: { p_stage: string }; Returns: string };
       fn_api_catalogue_item: { Args: { p_item: Json }; Returns: Json };
+      fn_api_catalogue_item_stock: {
+        Args: { p_branch_id: string; p_item_id: string };
+        Returns: Json;
+      };
       fn_api_key_issue: {
         Args: {
+          p_branch_id?: string;
           p_created_by?: string;
           p_created_by_user?: string;
           p_environment?: string;
@@ -67621,6 +67898,7 @@ export type Database = {
       fn_api_key_lookup: {
         Args: { p_raw_key: string };
         Returns: {
+          branch_id: string;
           environment: string;
           key_id: string;
           merchant_id: string;
@@ -67653,6 +67931,7 @@ export type Database = {
       fn_api_sandbox_key: {
         Args: { p_api_key: string };
         Returns: {
+          branch_id: string | null;
           created_at: string;
           created_by: string | null;
           created_by_user: string | null;
@@ -67790,10 +68069,23 @@ export type Database = {
       fn_capability: { Args: { p_key: string }; Returns: Json };
       fn_card_brand: { Args: { p_value: string }; Returns: string };
       fn_cash_guard: { Args: { p_rider_id: string }; Returns: undefined };
+      fn_catalogue_code_find: {
+        Args: { p_code: string; p_merchant_id: string };
+        Returns: {
+          item_id: string;
+          variant_id: string;
+        }[];
+      };
+      fn_catalogue_code_taken: {
+        Args: { p_code: string; p_item_id?: string; p_merchant_id: string; p_variant_id?: string };
+        Returns: boolean;
+      };
       fn_catalogue_edit_needs_review: {
         Args: { p_current_price: number; p_kind: string; p_payload: Json };
         Returns: boolean;
       };
+      fn_catalogue_item_restate: { Args: { p_item_id: string }; Returns: undefined };
+      fn_catalogue_variant_restate: { Args: { p_variant_id: string }; Returns: undefined };
       fn_category_commission: {
         Args: { p_at?: string; p_category: string; p_city_id: string; p_own: boolean };
         Returns: Json;
@@ -68872,6 +69164,11 @@ export type Database = {
         }[];
       };
       fn_ops_short_name: { Args: { p_name: string }; Returns: string };
+      fn_order_branch_pick: {
+        Args: { p_lines: Json; p_merchant_id: string; p_near: unknown };
+        Returns: string;
+      };
+      fn_order_branch_short: { Args: { p_lines: Json; p_merchant_id: string }; Returns: string };
       fn_order_is_collection: {
         Args: {
           p_order: Omit<
@@ -70562,8 +70859,13 @@ export type Database = {
         Args: { p_api_key: string; p_changes: Json; p_item_id: string };
         Returns: Json;
       };
-      rpc_catalogue_items_api: { Args: { p_api_key: string }; Returns: Json };
+      rpc_catalogue_items_api: {
+        Args: { p_api_key: string; p_include_stock?: boolean };
+        Returns: Json;
+      };
+      rpc_catalogue_items_sync_api: { Args: { p_api_key: string; p_items: Json }; Returns: Json };
       rpc_catalogue_items_update_api: { Args: { p_api_key: string; p_items: Json }; Returns: Json };
+      rpc_catalogue_stock_set_api: { Args: { p_api_key: string; p_lines: Json }; Returns: Json };
       rpc_category_commission_add: { Args: { p_category: string; p_payload: Json }; Returns: Json };
       rpc_category_commission_decide: {
         Args: { p_approve: boolean; p_note?: string; p_rate_id: string };
@@ -75700,6 +76002,10 @@ export type Database = {
           p_trading_name: string;
         };
         Returns: string;
+      };
+      rpc_merchant_stock_set: {
+        Args: { p_branch_id: string; p_item_id: string; p_on_hand?: number; p_variant_id?: string };
+        Returns: Json;
       };
       rpc_merchant_subaccount_decide: {
         Args: { p_approve: boolean; p_id: string; p_note?: string; p_paystack_details?: Json };

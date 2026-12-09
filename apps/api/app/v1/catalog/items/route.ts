@@ -7,6 +7,10 @@
  * switch it back on. Each item has the public catalogue's shape, so one
  * parser reads both.
  *
+ * With ?include=stock each item also carries the shop's own code, its
+ * section's name, sold_out, requires_buyer_id, its counts per branch (a
+ * branch key's own branch only) and its versions with their codes and counts.
+ *
  * The key decides the merchant (`rpc_catalogue_items_api`): no request can
  * name another one. A key with catalogue_write spends one token; a key with
  * only merchant_read spends three, as an order read does.
@@ -18,6 +22,15 @@
  * ids the merchant does not have come back together as a 404 and nothing is
  * saved. Each item goes through the one-item change, so the rules, the
  * test-key behaviour and the audit are the same. One token per call.
+ *
+ * PUT /v1/catalog/items
+ *
+ * Products sent in from the shop's own system, by its own product code
+ * (`rpc_catalogue_items_sync_api`): up to 100 a call, all or nothing. A new
+ * code makes a product, which shows in the merchant portal's Menu page like
+ * one typed in there; a known code changes what is sent. A live key adds
+ * products once NexG has confirmed the connection. A branch key is refused:
+ * products are every branch's. One token per call.
  */
 import { NextResponse } from 'next/server';
 
@@ -28,8 +41,11 @@ import {
   BULK_LIMIT,
   CATALOGUE_FUNCTIONS,
   CatalogueItemsChange,
+  CatalogueItemsSync,
+  SYNC_LIMIT,
   catalogueClient,
 } from '@/lib/catalogue';
+import { catalogueSync } from '@/lib/catalogue-sync';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -63,8 +79,17 @@ export const GET = withErrorEnvelope(async (request: Request) => {
     );
   }
 
+  // ?include=stock: each item also carries its code, section, counts and versions.
+  const include = new URL(request.url).searchParams.get('include');
+  if (include !== null && include !== 'stock') {
+    return jsonError('invalid_request', 'include takes one value: stock.', {
+      fields: { include: 'Leave it out, or send include=stock.' },
+    });
+  }
+
   const { data, error } = await catalogueClient().rpc(CATALOGUE_FUNCTIONS.list, {
     p_api_key: credential.rawKey,
+    ...(include === 'stock' ? { p_include_stock: true } : {}),
   });
 
   if (error) {
@@ -189,3 +214,16 @@ export const PATCH = withErrorEnvelope(async (request: Request) => {
     { headers: privateHeaders(rate, credential) },
   );
 });
+
+const SYNC_HELP = `Send items: a list of 1 to ${SYNC_LIMIT} products, each with your own code. A new code also needs name and price_kes (whole shillings, 1 to 1,000,000).`;
+
+export const PUT = withErrorEnvelope(async (request: Request) =>
+  catalogueSync(request, {
+    fn: CATALOGUE_FUNCTIONS.sync,
+    schema: CatalogueItemsSync,
+    list: 'items',
+    help: SYNC_HELP,
+    allowed:
+      'code, name, description, price_kes, section, available, age_restricted and requires_buyer_id',
+  }),
+);

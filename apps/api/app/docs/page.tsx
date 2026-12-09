@@ -217,9 +217,9 @@ export default function IntroductionPage() {
           practise reservations, catalogue changes and booking NexG services today.
         </li>
         <li>
-          For chains: a key per branch, listing orders by branch, and product codes on items that
-          have no versions.
+          For chains: branch prices, and webhooks for one branch.
         </li>
+        <li>Sending product photos and versions (sizes, colours) through the API.</li>
         <li>Adding ticket types and setting rental terms through the API.</li>
         <li>Paying for a NexG service booked through the API by M-Pesa or card.</li>
         <li>OAuth sign-in for third-party apps. Use API keys.</li>

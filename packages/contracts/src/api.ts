@@ -223,6 +223,73 @@ export const CatalogueItem = z
 
 export type CatalogueItem = z.infer<typeof CatalogueItem>;
 
+/** How many of a product, or of a version, one branch has, when the shop counts them. */
+export const BranchStock = z
+  .object({
+    branch_id: Uuid,
+    on_hand: z.number().int().nonnegative(),
+    updated_at: z.string(),
+  })
+  .strict();
+
+export type BranchStock = z.infer<typeof BranchStock>;
+
+/** A version of a product (a size, a colour), with the shop's own code and its counts. */
+export const CatalogueVariantStock = z
+  .object({
+    variant_id: Uuid,
+    code: z.string().nullable(),
+    price_kes: z.number().int().nonnegative(),
+    available: z.boolean(),
+    stock: z.array(BranchStock),
+  })
+  .strict();
+
+export type CatalogueVariantStock = z.infer<typeof CatalogueVariantStock>;
+
+/**
+ * An item as GET /v1/catalog/items?include=stock answers it: the catalogue
+ * item, with the shop's own code, its section's name, whether it is sold out,
+ * whether it needs the buyer's ID, its counts per branch and its versions.
+ * Without include=stock the answer is CatalogueItem, unchanged.
+ */
+export const MerchantCatalogueItem = CatalogueItem.extend({
+  code: z.string().nullable(),
+  section: z.string(),
+  sold_out: z.boolean(),
+  requires_buyer_id: z.boolean(),
+  stock: z.array(BranchStock),
+  variants: z.array(CatalogueVariantStock),
+}).strict();
+
+export type MerchantCatalogueItem = z.infer<typeof MerchantCatalogueItem>;
+
+/** One product's outcome in PUT /v1/catalog/items. */
+export const CatalogueSyncResult = z
+  .object({
+    code: z.string(),
+    action: z.enum(['created', 'updated', 'unchanged']),
+    /** Null for a new product with a test key, which saves nothing. */
+    item_id: Uuid.nullable(),
+    variant_id: Uuid.nullable(),
+  })
+  .strict();
+
+export type CatalogueSyncResult = z.infer<typeof CatalogueSyncResult>;
+
+/** One count's outcome in PUT /v1/catalog/stock. */
+export const StockSetResult = z
+  .object({
+    code: z.string(),
+    branch_id: Uuid,
+    on_hand: z.number().int().nonnegative().nullable(),
+    item_id: Uuid,
+    variant_id: Uuid.nullable(),
+  })
+  .strict();
+
+export type StockSetResult = z.infer<typeof StockSetResult>;
+
 /**
  * A delivery zone, as the public is allowed to see it.
  *

@@ -269,6 +269,76 @@ export async function setItemSoldOut(itemId: string, soldOut: boolean): Promise<
   };
 }
 
+/**
+ * The shop's own code for a product (its till or ERP code), which its system
+ * uses to send products and stock through the API. Empty clears it. The
+ * database keeps each code once per business (20270393000100).
+ */
+export async function setItemCode(itemId: string, code: string): Promise<Outcome> {
+  const value = code.trim();
+  if (value && !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/.test(value)) {
+    return {
+      ok: false,
+      message: 'A code is letters, digits and . _ / -, up to 64, starting with a letter or digit.',
+    };
+  }
+  const { client, merchantId: authorizedMerchantId } = await merchantActionClient({
+    access: 'setup',
+  });
+  const { data, error } = await client
+    .from('catalogue_item')
+    .update({ code: value || null })
+    .eq('id', itemId)
+    .eq('merchant_id', authorizedMerchantId)
+    .select('id')
+    .maybeSingle();
+  if (error) {
+    if (error.code === '23505')
+      return { ok: false, message: `The code ${value} is already another product's.` };
+    return { ok: false, message: error.message };
+  }
+  if (!data) return { ok: false, message: 'This item is not in your current workspace.' };
+  revalidatePath('/merchant/menu');
+  return { ok: true, message: value ? `Code set to ${value}.` : 'Code cleared.' };
+}
+
+/**
+ * How many of a product a branch has, or null to stop counting. The main
+ * branch's count is what customers can buy: at 0 the product shows as sold
+ * out, and orders take from it (rpc_merchant_stock_set, 20270393000100).
+ */
+export async function setItemStock(
+  itemId: string,
+  branchId: string,
+  onHand: number | null,
+): Promise<Outcome> {
+  if (onHand !== null && (!Number.isInteger(onHand) || onHand < 0 || onHand > 10_000_000)) {
+    return { ok: false, message: 'Stock is a whole number from 0.' };
+  }
+  const { client, merchantId: authorizedMerchantId } = await merchantActionClient({
+    access: 'setup',
+  });
+  await requireMerchantActionObject(client, 'merchant_branch', branchId, authorizedMerchantId);
+  const { data: item } = await client
+    .from('catalogue_item')
+    .select('id')
+    .eq('id', itemId)
+    .eq('merchant_id', authorizedMerchantId)
+    .maybeSingle();
+  if (!item) return { ok: false, message: 'This item is not in your current workspace.' };
+  const { error } = await client.rpc('rpc_merchant_stock_set', {
+    p_branch_id: branchId,
+    p_item_id: itemId,
+    p_on_hand: onHand ?? undefined, // left out = default null: stop counting here
+  });
+  if (error) return { ok: false, message: error.message };
+  revalidatePath('/merchant/menu');
+  return {
+    ok: true,
+    message: onHand === null ? 'No longer counted at this branch.' : `Stock set to ${onHand}.`,
+  };
+}
+
 /** Digital: delivered as a code in the customer's app (an eSIM, a voucher), no rider. */
 export async function setItemDigital(itemId: string, digital: boolean): Promise<Outcome> {
   const { client, merchantId: authorizedMerchantId } = await merchantActionClient({

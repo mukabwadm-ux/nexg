@@ -19,6 +19,9 @@ import type {
   BookingRequest,
   BookingStatus,
   CatalogueItem,
+  CatalogueSyncResult,
+  MerchantCatalogueItem,
+  StockSetResult,
   DeliveryCheck,
   DeliveryCheckRequest,
   PublicBranch,
@@ -120,6 +123,31 @@ export interface CatalogueItemChange extends CatalogueChange {
   id: string;
 }
 
+/** A product sent from your own system, by your own code. A new code needs name and price_kes. */
+export interface CatalogueSyncItem {
+  /** Your own product code: letters, digits and . _ / -, up to 64. */
+  code: string;
+  name?: string;
+  description?: string | null;
+  /** Whole shillings, from 1 to 1,000,000. */
+  price_kes?: number;
+  /** The name of a section of your menu; made when you have none by that name. */
+  section?: string;
+  available?: boolean;
+  age_restricted?: boolean;
+  requires_buyer_id?: boolean;
+}
+
+/** How many of a product, or a version, a branch has. */
+export interface StockCount {
+  /** Your product or version code. */
+  code: string;
+  /** A whole number from 0, or null to stop counting. */
+  on_hand: number | null;
+  /** Needed when your business has more than one branch; a branch key sends its own. */
+  branch_id?: string | null;
+}
+
 export type TestStatus = 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
 export type TestStage =
   | 'confirmed'
@@ -203,6 +231,27 @@ export class NexgClient {
     updateMany: (items: CatalogueItemChange[]) =>
       this.call<{ items: CatalogueItem[]; applied: boolean }>('PATCH', '/v1/catalog/items', {
         body: { items },
+        retry: 'safe',
+      }),
+    /** GET /v1/catalog/items?include=stock: every item with its code, counts per branch and versions. */
+    listWithStock: () =>
+      this.call<{ items: MerchantCatalogueItem[] }>('GET', '/v1/catalog/items', {
+        query: { include: 'stock' },
+        retry: 'safe',
+      }),
+    /** PUT /v1/catalog/items: up to 100 products by your own code, all or nothing. */
+    sync: (items: CatalogueSyncItem[]) =>
+      this.call<{
+        items: CatalogueSyncResult[];
+        applied: boolean;
+        created: number;
+        updated: number;
+        unchanged: number;
+      }>('PUT', '/v1/catalog/items', { body: { items }, retry: 'safe' }),
+    /** PUT /v1/catalog/stock: up to 500 branch counts by your own code, all or nothing. */
+    setStock: (stock: StockCount[]) =>
+      this.call<{ lines: StockSetResult[]; applied: boolean }>('PUT', '/v1/catalog/stock', {
+        body: { stock },
         retry: 'safe',
       }),
   };

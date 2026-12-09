@@ -269,9 +269,9 @@ select is(
 -- ═══════════════════════════════════════════════════════════════ who may call what
 
 select ok(
-  not has_function_privilege('anon', 'public.rpc_catalogue_items_api(text)', 'execute')
+  not has_function_privilege('anon', 'public.rpc_catalogue_items_api(text, boolean)', 'execute')
   and not has_function_privilege('anon', 'public.rpc_catalogue_item_update_api(text, uuid, jsonb)', 'execute')
-  and not has_function_privilege('authenticated', 'public.rpc_catalogue_items_api(text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.rpc_catalogue_items_api(text, boolean)', 'execute')
   and not has_function_privilege('authenticated', 'public.rpc_catalogue_item_update_api(text, uuid, jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'public.fn_api_catalogue_item(jsonb)', 'execute')
   and has_function_privilege('service_role', 'public.rpc_catalogue_item_update_api(text, uuid, jsonb)', 'execute'),

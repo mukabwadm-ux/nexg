@@ -21,6 +21,7 @@ import type { Database } from '@nexg/db';
 import {
   authenticate,
   enforceRateLimit,
+  refuseBranchKey,
   requireScope,
   ApiAuthError,
   type ApiCredential,
@@ -55,6 +56,7 @@ export async function authorize(
   try {
     credential = await authenticate(request);
     requireScope(credential, scope);
+    refuseBranchKey(credential);
     rate = await enforceRateLimit(credential, request, operation);
   } catch (e) {
     if (e instanceof ApiAuthError) {

@@ -11,6 +11,28 @@ import type { ChangelogEntry } from './types';
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-08',
+    kind: 'added',
+    title: 'Send your products and stock from your own system, and keys for one branch',
+    body: [
+      'Send your products (PUT /v1/catalog/items) adds and updates up to 100 products a call from your own till, ERP or stock system, each named by your own product code. New products show in your merchant portal’s Menu page and can be ordered at once. A live key adds products once NexG has confirmed your connection.',
+      'Send your stock (PUT /v1/catalog/stock) tells NexG how many of each product, or each version, a branch has. Each order goes to the customer’s nearest branch that has it, takes from that branch’s count, and a cancellation puts it back. A product shows as sold out once no branch counting it has any.',
+      'List your catalogue items takes include=stock: each item then carries its code, its counts per branch and its versions. Without it the answer is unchanged.',
+      'The business owner can now make a key for one branch in the developer console. It reads and steps that branch’s orders only, books services from that branch, and sends that branch’s stock. It cannot change products, which every branch shares, or use bookings, which have no branches yet.',
+    ],
+    endpoints: ['sync-catalogue-items', 'set-catalogue-stock'],
+  },
+  {
+    date: '2026-12-08',
+    kind: 'changed',
+    title: 'Product codes, stock and branches in what you read',
+    body: [
+      'List your catalogue items with include=stock answers each item’s code, section, sold_out, requires_buyer_id, counts per branch and versions. Without include=stock the answer is unchanged.',
+      'A key made for one branch lists and reads that branch’s orders only. Keys for the whole business read every branch’s, as before.',
+    ],
+    endpoints: ['list-catalogue-items', 'list-orders', 'get-order'],
+  },
+  {
+    date: '2026-12-08',
     kind: 'fixed',
     title: 'Bookings are connected to the booking engine',
     body: [

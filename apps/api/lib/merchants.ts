@@ -32,6 +32,14 @@ export interface DeveloperMerchant {
    * in the merchant portal.
    */
   liveChanges: LiveChanges;
+  /** The business's open branches, primary first: a key may be made for one of them. */
+  branches: DeveloperBranch[];
+}
+
+export interface DeveloperBranch {
+  id: string;
+  name: string;
+  primary: boolean;
 }
 
 export type LiveChanges = 'none' | 'requested' | 'confirmed' | 'refused';
@@ -94,6 +102,25 @@ export async function listDeveloperMerchants(
 
   const liveChanges = await liveChangesByMerchant(supabase);
 
+  // Open branches, for a key that serves one branch. Unreadable means none offered.
+  const branchesByMerchant = new Map<string, DeveloperBranch[]>();
+  const { data: branchRows } = await supabase
+    .from('merchant_branch')
+    .select('id, merchant_id, name, is_primary, sort')
+    .in('merchant_id', merchantIds)
+    .is('deleted_at', null)
+    .order('is_primary', { ascending: false })
+    .order('sort', { ascending: true });
+  for (const b of branchRows ?? []) {
+    const list = branchesByMerchant.get(b.merchant_id) ?? [];
+    list.push({
+      id: b.id,
+      name: b.name ?? (b.is_primary ? 'Main branch' : 'Branch'),
+      primary: b.is_primary,
+    });
+    branchesByMerchant.set(b.merchant_id, list);
+  }
+
   const cityIds = [
     ...new Set(merchants.map((m) => m.city_id).filter((c): c is string => Boolean(c))),
   ];
@@ -117,6 +144,7 @@ export async function listDeveloperMerchants(
       bookable: BOOKABLE_STATUSES.has(m.status) && m.accepting_orders,
       role: roleByMerchant.get(m.id) ?? null,
       liveChanges: liveChanges.get(m.id) ?? 'none',
+      branches: branchesByMerchant.get(m.id) ?? [],
     }))
     .sort((a, b) => a.tradingName.localeCompare(b.tradingName));
 }
