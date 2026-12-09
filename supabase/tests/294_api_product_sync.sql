@@ -1,12 +1,13 @@
 -- Product sync through the NexG API (20270393000100): product codes once per
 -- business; products sent in by code (new ones only once NexG has confirmed
--- the connection); stock per branch, where the selling branch's count drives
--- sold out, an order takes from it and a cancellation puts it back; keys for
--- one branch that see that branch's orders and send that branch's stock only.
+-- the connection); stock per branch; orders go to the nearest branch that has
+-- the basket, take from its count and a cancellation puts it back there;
+-- sold out once no branch has any; keys for one branch that see that branch's
+-- orders and send that branch's stock only.
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(43);
 
 create function pg_temp.as_member(p_sub text, p_session text) returns void language sql as $f$
   select set_config('request.jwt.claims', json_build_object(
@@ -157,7 +158,7 @@ select is(
   'a count is saved for the branch');
 select ok(
   (select sold_out from public.catalogue_item where id = 'c2940000-0000-4000-8000-0000000000c1'),
-  'the selling branch at 0: the product shows as sold out');
+  'the only branch counting it at 0: the product shows as sold out');
 select is(
   public.rpc_catalogue_stock_set_api('sync-live-key-0000000000000000000000',
     '[{"code": "pil-1", "on_hand": 2, "branch_id": "c2940000-0000-4000-8000-0000000000d1"}]') #>> '{lines,0,on_hand}',
@@ -192,7 +193,11 @@ select ok(
          public.rpc_catalogue_items_api('sync-live-key-0000000000000000000000') -> 'items') i limit 1),
   'without include=stock the answer is unchanged');
 
--- ══════════════════════════════════════════════ orders take stock
+-- ══════════════════════════════════════════════ orders go to the nearest branch with stock
+
+-- Westlands (main) and CBD, about 2.5 km apart. Pilau: Westlands 2, CBD 7.
+update public.merchant_branch set latitude = -1.2676, longitude = 36.8108 where id = 'c2940000-0000-4000-8000-0000000000d1';
+update public.merchant_branch set latitude = -1.2864, longitude = 36.8219 where id = 'c2940000-0000-4000-8000-0000000000d2';
 
 set local role authenticated;
 select set_config('request.jwt.claims',
@@ -205,29 +210,71 @@ select (public.rpc_order_place_web(jsonb_build_object(
     'items', '[{"catalogue_item_id": "c2940000-0000-4000-8000-0000000000c1", "quantity": 2}]'::jsonb))
   ->> 'order_id')::uuid as id;
 reset role;
-grant select on t to authenticated;
 
 select is(
+  (select branch_id from public.order where id = (select id from t)),
+  'c2940000-0000-4000-8000-0000000000d1'::uuid,
+  'with no location the main branch gets the order');
+select is(
   (select on_hand from public.catalogue_stock
-    where branch_id = 'c2940000-0000-4000-8000-0000000000d1'
-      and item_id = 'c2940000-0000-4000-8000-0000000000c1'),
+    where branch_id = 'c2940000-0000-4000-8000-0000000000d1' and item_id = 'c2940000-0000-4000-8000-0000000000c1' and variant_id is null),
   0,
-  'an order takes from the selling branch''s count');
+  'an order takes from its branch''s count');
 select ok(
-  (select sold_out from public.catalogue_item where id = 'c2940000-0000-4000-8000-0000000000c1'),
-  'the last one sold: sold out');
+  not (select sold_out from public.catalogue_item where id = 'c2940000-0000-4000-8000-0000000000c1'),
+  'CBD still has some: not sold out');
 
 update public.order set stage = 'cancelled', cancelled_at = now(), cancel_reason_code = 'account_deleted'
  where id = (select id from t);
 select is(
   (select on_hand from public.catalogue_stock
-    where branch_id = 'c2940000-0000-4000-8000-0000000000d1'
-      and item_id = 'c2940000-0000-4000-8000-0000000000c1'),
+    where branch_id = 'c2940000-0000-4000-8000-0000000000d1' and item_id = 'c2940000-0000-4000-8000-0000000000c1' and variant_id is null),
   2,
-  'a cancelled order puts it back');
+  'a cancelled order puts it back at its branch');
+
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"c2940000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+create temp table t2 on commit drop as
+select (public.rpc_order_place_web(jsonb_build_object(
+    'merchant_id', 'c2940000-0000-4000-8000-00000000000a',
+    'payment_method', 'mpesa_stk', 'fulfilment', 'pickup',
+    'guest_phone', '+254700294001',
+    'lat', -1.2850, 'lng', 36.8230,
+    'items', '[{"catalogue_item_id": "c2940000-0000-4000-8000-0000000000c1", "quantity": 1}]'::jsonb))
+  ->> 'order_id')::uuid as id;
+reset role;
+
+select is(
+  (select branch_id from public.order where id = (select id from t2)),
+  'c2940000-0000-4000-8000-0000000000d2'::uuid,
+  'a customer near CBD gets the CBD branch');
+select is(
+  (select on_hand from public.catalogue_stock
+    where branch_id = 'c2940000-0000-4000-8000-0000000000d2' and item_id = 'c2940000-0000-4000-8000-0000000000c1' and variant_id is null),
+  6,
+  'and CBD''s count goes down');
 
 select public.rpc_catalogue_stock_set_api('sync-live-key-0000000000000000000000',
   '[{"code": "PIL-1", "on_hand": 1, "branch_id": "c2940000-0000-4000-8000-0000000000d1"}]');
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"c2940000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+create temp table t3 on commit drop as
+select (public.rpc_order_place_web(jsonb_build_object(
+    'merchant_id', 'c2940000-0000-4000-8000-00000000000a',
+    'payment_method', 'mpesa_stk', 'fulfilment', 'pickup',
+    'guest_phone', '+254700294001',
+    'lat', -1.2670, 'lng', 36.8100,
+    'items', '[{"catalogue_item_id": "c2940000-0000-4000-8000-0000000000c1", "quantity": 3}]'::jsonb))
+  ->> 'order_id')::uuid as id;
+reset role;
+
+select is(
+  (select branch_id from public.order where id = (select id from t3)),
+  'c2940000-0000-4000-8000-0000000000d2'::uuid,
+  'near Westlands, which has 1 of 3: the nearest branch with enough gets it');
+
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"c2940000-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -235,18 +282,87 @@ select throws_like(
   $$select public.rpc_order_place_web(jsonb_build_object(
       'merchant_id', 'c2940000-0000-4000-8000-00000000000a',
       'payment_method', 'mpesa_stk', 'fulfilment', 'pickup',
-      'guest_phone', '+254700294002',
-      'items', '[{"catalogue_item_id": "c2940000-0000-4000-8000-0000000000c1", "quantity": 2}]'::jsonb))$$,
-  '%Not enough Pilau left%',
-  'an order for more than the count is refused');
+      'guest_phone', '+254700294001',
+      'items', '[{"catalogue_item_id": "c2940000-0000-4000-8000-0000000000c1", "quantity": 9}]'::jsonb))$$,
+  '%Only 3 left of Pilau%',
+  'more than any branch has is refused');
 reset role;
+
+select public.rpc_catalogue_stock_set_api('sync-live-key-0000000000000000000000',
+  '[{"code": "PIL-1", "on_hand": 0, "branch_id": "c2940000-0000-4000-8000-0000000000d1"}, {"code": "PIL-1", "on_hand": 0, "branch_id": "c2940000-0000-4000-8000-0000000000d2"}]');
+select ok(
+  (select sold_out from public.catalogue_item where id = 'c2940000-0000-4000-8000-0000000000c1'),
+  'no branch has any: sold out');
+
+-- ══════════════════════════════════════════════ versions: counted per branch too
+
+insert into public.catalogue_item (id, section_id, merchant_id, name, price_kes, available)
+values ('c2940000-0000-4000-8000-0000000000c3', 'c2940000-0000-4000-8000-0000000000b1',
+        'c2940000-0000-4000-8000-00000000000a', 'Juice', 200, true);
+insert into public.catalogue_attribute (id, item_id, name)
+values ('c2940000-0000-4000-8000-0000000000f1', 'c2940000-0000-4000-8000-0000000000c3', 'Size');
+insert into public.catalogue_attribute_value (id, attribute_id, name)
+values ('c2940000-0000-4000-8000-0000000000f2', 'c2940000-0000-4000-8000-0000000000f1', 'Large');
+insert into public.catalogue_variant (id, item_id, value_ids, price_kes, sku)
+values ('c2940000-0000-4000-8000-0000000000f3', 'c2940000-0000-4000-8000-0000000000c3',
+        array['c2940000-0000-4000-8000-0000000000f2']::uuid[], 250, 'JUICE-L');
+select public.rpc_catalogue_stock_set_api('sync-live-key-0000000000000000000000',
+  '[{"code": "JUICE-L", "on_hand": 1, "branch_id": "c2940000-0000-4000-8000-0000000000d1"}]');
+select public.rpc_catalogue_stock_set_api('sync-live-key-0000000000000000000000',
+  '[{"code": "JUICE-L", "on_hand": 4, "branch_id": "c2940000-0000-4000-8000-0000000000d2"}]');
+select is(
+  (select stock_count from public.catalogue_variant where id = 'c2940000-0000-4000-8000-0000000000f3'),
+  4,
+  'a version shows the most any branch has');
+
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"c2940000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+create temp table t4 on commit drop as
+select (public.rpc_order_place_web(jsonb_build_object(
+    'merchant_id', 'c2940000-0000-4000-8000-00000000000a',
+    'payment_method', 'mpesa_stk', 'fulfilment', 'pickup',
+    'guest_phone', '+254700294001',
+    'lat', -1.2670, 'lng', 36.8100,
+    'items', '[{"catalogue_item_id": "c2940000-0000-4000-8000-0000000000c3", "quantity": 3, "variant_id": "c2940000-0000-4000-8000-0000000000f3"}]'::jsonb))
+  ->> 'order_id')::uuid as id;
+reset role;
+
+select is(
+  (select (select branch_id from public.order where id = (select id from t4))::text || '|'
+          || (select on_hand from public.catalogue_stock
+    where branch_id = 'c2940000-0000-4000-8000-0000000000d2' and variant_id = 'c2940000-0000-4000-8000-0000000000f3') || '|'
+          || (select stock_count from public.catalogue_variant where id = 'c2940000-0000-4000-8000-0000000000f3')),
+  'c2940000-0000-4000-8000-0000000000d2|1|1',
+  'a version is taken at the branch that got the order, and shows what is left');
+
+update public.order set stage = 'cancelled', cancelled_at = now(), cancel_reason_code = 'account_deleted'
+ where id = (select id from t4);
+select is(
+  (select on_hand from public.catalogue_stock
+    where branch_id = 'c2940000-0000-4000-8000-0000000000d2' and variant_id = 'c2940000-0000-4000-8000-0000000000f3'),
+  4,
+  'a cancelled order puts a version back at its branch');
+
+select is(
+  (select on_hand from public.catalogue_stock
+    where branch_id = 'c2940000-0000-4000-8000-0000000000d1' and variant_id = 'c2940000-0000-4000-8000-0000000000f3'),
+  1,
+  'and leaves the other branch alone');
 
 -- ══════════════════════════════════════════════ keys for one branch
 
 select is(
-  jsonb_array_length(public.rpc_order_read_api('sync-branch-key-00000000000000000000') -> 'items'),
+  (select count(*)::int from jsonb_array_elements(
+     public.rpc_order_read_api('sync-branch-key-00000000000000000000') -> 'items') i
+    where i ->> 'order_id' = (select id from t)::text),
   0,
   'a branch key does not see another branch''s orders');
+select ok(
+  exists (select 1 from jsonb_array_elements(
+            public.rpc_order_read_api('sync-branch-key-00000000000000000000') -> 'items') i
+           where i ->> 'order_id' = (select id from t2)::text),
+  'it sees its own branch''s orders');
 select ok(
   jsonb_array_length(public.rpc_order_read_api('sync-live-key-0000000000000000000000') -> 'items') >= 1,
   'a key for the whole business does');

@@ -181,9 +181,11 @@ export default function ShopsGuidePage() {
       </P>
       <P>
         Send stock with <A href="/docs/reference/set-catalogue-stock">PUT /v1/catalog/stock</A>:
-        how many of each product, or each version, a branch has, up to 500 counts a call. Your
-        selling branch’s count is what customers can buy. At 0 the product shows as sold out, each
-        order takes from the count, and a cancelled order puts it back. Products added in the portal
+        how many of each product, or each version, a branch has, up to 500 counts a call. Each
+        order goes to the customer’s nearest branch that has everything in it and takes from that
+        branch’s count; a cancelled order puts it back there. Once you count a product at a branch,
+        only branches that count it sell it, and it shows as sold out when none of them has any.
+        Products added in the portal
         before you had codes are given one in the Menu page; versions (sizes, colours) get theirs in
         the portal’s versions editor.
       </P>
@@ -203,10 +205,9 @@ export default function ShopsGuidePage() {
       </P>
       <Callout tone="soon" title="Still to come for chains">
         <p>
-          NexG’s checkout sends every order to your selling branch (your primary one) for now, so
-          other branches’ counts are kept but do not yet decide what customers can buy. Orders going
-          to the nearest branch, branch prices, and webhooks for one branch come next. Bookings
-          (appointments, rentals) work with keys for the whole business only.
+          One order comes from one branch: a basket no single branch can fill is refused, not
+          split. Branch prices and webhooks for one branch come next. Bookings (appointments,
+          rentals) work with keys for the whole business only.
         </p>
       </Callout>
 

@@ -15,7 +15,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Send your products and stock from your own system, and keys for one branch',
     body: [
       'Send your products (PUT /v1/catalog/items) adds and updates up to 100 products a call from your own till, ERP or stock system, each named by your own product code. New products show in your merchant portal’s Menu page and can be ordered at once. A live key adds products once NexG has confirmed your connection.',
-      'Send your stock (PUT /v1/catalog/stock) tells NexG how many of each product, or each version, a branch has. Your selling branch’s count is what customers can buy: at 0 the product shows as sold out, an order takes from the count and a cancellation puts it back.',
+      'Send your stock (PUT /v1/catalog/stock) tells NexG how many of each product, or each version, a branch has. Each order goes to the customer’s nearest branch that has it, takes from that branch’s count, and a cancellation puts it back. A product shows as sold out once no branch counting it has any.',
       'List your catalogue items takes include=stock: each item then carries its code, its counts per branch and its versions. Without it the answer is unchanged.',
       'The business owner can now make a key for one branch in the developer console. It reads and steps that branch’s orders only, books services from that branch, and sends that branch’s stock. It cannot change products, which every branch shares, or use bookings, which have no branches yet.',
     ],

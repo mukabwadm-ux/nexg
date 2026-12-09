@@ -172,7 +172,7 @@ export default function ConnectingSystemsPage() {
             <span key="o">
               <C>GET /v1/orders</C> with lines and branch, and order events pushed to you
             </span>,
-            'Orders sent to the nearest branch, and webhooks for one branch',
+            'Branch prices, and webhooks for one branch',
           ],
           [
             'Reservations: tours, transfers, rentals, appointments',

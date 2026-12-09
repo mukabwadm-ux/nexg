@@ -68,8 +68,8 @@ export interface ItemRow {
 export interface ItemStock {
   branchId: string;
   branchName: string;
-  /** The branch checkout sends orders to: its count is what customers can buy. */
-  selling: boolean;
+  /** The business's main branch (orders go to it when the customer's location is unknown). */
+  main: boolean;
   onHand: number | null;
 }
 
@@ -344,7 +344,7 @@ export function Menu({
                         );
                       }}
                       aria-expanded={stockOpen === i.id}
-                      title="How many each branch has. The main branch's count is what customers can buy."
+                      title="How many each branch has. Each order goes to the nearest branch that has it."
                       className={`rounded-lg px-3 py-2 text-[0.6875rem] font-extrabold transition-colors ${
                         i.stock.some((b) => b.onHand !== null)
                           ? 'bg-bg text-ink'
@@ -435,16 +435,17 @@ export function Menu({
                 {stockOpen === i.id && i.stock && (
                   <div className="border-border bg-bg basis-full rounded-lg border p-3">
                     <p className="text-muted mb-2 text-[0.6875rem] font-semibold">
-                      How many each branch has. Leave a branch empty if you don’t count it there.
-                      The main branch’s count is what customers can buy: at 0 the product shows as
-                      sold out, and each order takes from it.
+                      How many each branch has. Each order goes to the customer’s nearest branch
+                      that has it, and takes from that branch’s count. Once you count a product
+                      at a branch, only branches that count it sell it. It shows as sold out
+                      when none of them has any. Leave a branch empty if you don’t count it there.
                     </p>
                     <div className="flex flex-wrap items-end gap-3">
                       {i.stock.map((b) => (
                         <label key={b.branchId} className="flex flex-col gap-1">
                           <span className="text-muted text-[0.6875rem] font-bold">
                             {b.branchName}
-                            {b.selling && i.stock!.length > 1 ? ' (main)' : ''}
+                            {b.main && i.stock!.length > 1 ? ' (main)' : ''}
                           </span>
                           <input
                             inputMode="numeric"

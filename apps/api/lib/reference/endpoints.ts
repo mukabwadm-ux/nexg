@@ -1355,7 +1355,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     summary: 'Tell NexG how many of each product a branch has, by your own product codes.',
     description: [
       'Your stock system sends how many of each product, or each version, a branch has, by your own product codes: up to 500 counts a call. The counts show in your merchant portal’s Menu page, per branch.',
-      'Your selling branch’s count is what customers can buy. NexG’s checkout sends every order to that branch (your primary one). When its count reaches 0 the product shows as sold out, an order takes from the count, and a cancelled order puts it back. Other branches’ counts are kept for when orders go to the nearest branch.',
+      'Each order goes to the customer’s nearest branch that has everything in it, and takes from that branch’s count; a cancelled order puts it back there. Once a product is counted at a branch, only branches that count it sell it, and it shows as sold out when none of them has any. A version (size, colour) works the same way, counted by its own code.',
       'on_hand null stops counting a product at that branch: it goes back to being on sale or off sale by your own switch.',
       'A key for one branch sends its own branch’s counts and needs no branch_id. A key for the whole business names the branch with branch_id when your business has more than one.',
       'It is all or nothing: a code NexG does not know, a line sent twice, or a product counted that has versions (count each version instead), and nothing is saved. With a test key nothing is saved: the answer shows what would be, with applied false.',
@@ -1504,7 +1504,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     notes: [
       'One call costs one token, however many counts it carries.',
       'Send counts as often as your system changes them. NexG keeps a record of each call and the key that made it.',
-      'An order placed on NexG takes from your selling branch’s count at once, so your system sees it in List your catalogue items with include=stock and in the order’s lines.',
+      'An order placed on NexG takes from its branch’s count at once, so your system sees it in List your catalogue items with include=stock and in the order’s lines.',
     ],
     since: '2026-12-08',
     source: 'apps/api/app/v1/catalog/stock/route.ts',

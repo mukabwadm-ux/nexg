@@ -217,8 +217,7 @@ export default function IntroductionPage() {
           practise reservations, catalogue changes and booking NexG services today.
         </li>
         <li>
-          For chains: orders sent to the nearest branch (other branches’ stock is kept until then),
-          branch prices, and webhooks for one branch.
+          For chains: branch prices, and webhooks for one branch.
         </li>
         <li>Sending product photos and versions (sizes, colours) through the API.</li>
         <li>Adding ticket types and setting rental terms through the API.</li>

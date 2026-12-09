@@ -144,7 +144,7 @@ export default async function MerchantMenu() {
       row.code,
     ]),
   );
-  // Checkout sends orders to the primary branch, so its count is what customers can buy.
+  // Each order goes to the nearest branch that has it (20270393000100); the main branch is listed first.
   const branches =
     (branchData as { id: string; name: string | null; is_primary: boolean }[] | null) ?? [];
   const stockRows =
@@ -165,7 +165,7 @@ export default async function MerchantMenu() {
         ? branches.map((b, n) => ({
             branchId: b.id,
             branchName: b.name ?? (b.is_primary ? 'Main branch' : `Branch ${n + 1}`),
-            selling: n === 0,
+            main: b.is_primary,
             onHand: counted.get(`${item.id}@${b.id}`) ?? null,
           }))
         : undefined,
