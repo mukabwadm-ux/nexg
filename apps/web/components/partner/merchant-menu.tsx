@@ -436,9 +436,9 @@ export function Menu({
                   <div className="border-border bg-bg basis-full rounded-lg border p-3">
                     <p className="text-muted mb-2 text-[0.6875rem] font-semibold">
                       How many each branch has. Each order goes to the customer’s nearest branch
-                      that has it, and takes from that branch’s count. Once you count a product
-                      at a branch, only branches that count it sell it. It shows as sold out
-                      when none of them has any. Leave a branch empty if you don’t count it there.
+                      that has it, and takes from that branch’s count. Once you count a product at a
+                      branch, only branches that count it sell it. It shows as sold out when none of
+                      them has any. Leave a branch empty if you don’t count it there.
                     </p>
                     <div className="flex flex-wrap items-end gap-3">
                       {i.stock.map((b) => (
